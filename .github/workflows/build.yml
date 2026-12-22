@@ -31,6 +31,14 @@ jobs:
         run: |
           ./gradlew testDebugUnitTest lintDebug assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../dist/fling.apk
+      - name: Notch
+        run: |
+          python3 -m py_compile notch/desktop/fling-notch
+          for file in notch/gnome/*.js; do node --input-type=module --check < "$file"; done
+          shellcheck notch/install.sh
+          mkdir dist/notch
+          cp -r notch/gnome notch/desktop notch/install.sh dist/notch
+          rm -rf dist/notch/desktop/__pycache__
       - uses: actions/upload-artifact@v4
         with:
           name: fling
