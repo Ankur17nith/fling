@@ -1,0 +1,37 @@
+name: Build
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: 0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache-dependency-path: linux/go.sum
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Linux program
+        working-directory: linux
+        run: |
+          go vet ./...
+          go test ./...
+          GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o ../dist/fling-linux-amd64 .
+          GOARCH=arm64 go build -trimpath -ldflags='-s -w' -o ../dist/fling-linux-arm64 .
+      - name: Android app
+        working-directory: android
+        env:
+          FLING_BIN: ${{ github.workspace }}/dist/fling-linux-amd64
+        run: |
+          ./gradlew testDebugUnitTest lintDebug assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../dist/fling.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fling
+          path: dist/
