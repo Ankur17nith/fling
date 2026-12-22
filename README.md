@@ -20,6 +20,7 @@
 - **Send any file.** Pick documents, music or archives with Files.
 - **Share one to-do list.** Write a to-do on the phone in class, and tick it off in the notch on your laptop.
 - **Read phone notifications** in the notch, with a switch to turn them off at any time.
+- **Control your music** from the notch.
 - **See your LeetCode and Codeforces stats** in the notch.
 - **Stay local.** Files, to-dos and notifications travel straight over your Wi-Fi or hotspot. No account, no cloud.
 
@@ -27,17 +28,21 @@ It needs Android 7 or newer and a Linux desktop on x86-64 or ARM64. It does not 
 
 ## The notch
 
-<img src="docs/notch.png" width="760" alt="The notch with to-dos, phone notifications and coding stats, in the Glass, Frost, Ink and Dusk themes">
+<img src="docs/notch.png" width="760" alt="The closed notch while music plays, and its to-do, music, phone and code pages in the Glass, Frost, Dusk and Ink themes">
 
-The notch is a pill at the top of the screen, with the time and your next to-do.
+The notch hangs from the top edge of the screen, like the one of a phone. Closed, it is black and shows the time and how many to-dos are left. While music plays, it shows the album cover and moving bars.
 
-- **Click it, or press Super+T,** then type a to-do and press Enter.
-- **Photos from your phone** appear in it, with buttons to open them.
-- **Phone notifications** pop up for a few seconds and stay in the list until you read them on the phone or clear them. The switch turns them off.
-- **LeetCode and Codeforces** show your solved problems, streak and rating. Click a card to open your profile.
-- **Change the theme** with the coloured dots: Glass, Frost (light glassmorphism), Ink, Paper or Dusk.
+**Click it to open it.** Pick an option, and only that page is shown:
 
-On GNOME 46 to 51 it takes the place of the clock, and the Calendar button opens the usual calendar. On other desktops it is a separate window at the top of the screen.
+- **To-do:** type and press Enter to add one, click one to tick it off. **Super+T** opens this page at once.
+- **Music:** play, pause, skip, or click the bar to jump within the song. It works with Spotify, YouTube in a browser, and most other players.
+- **Phone:** your phone's notifications, with a switch to turn them off.
+- **Code:** your LeetCode and Codeforces solved problems, streak and rating. Click a card to open your profile.
+- **Settings:** the theme, which is Glass, Frost (light glassmorphism), Ink, Paper or Dusk.
+
+Photos and new notifications from your phone pop up in the notch for a few seconds.
+
+On GNOME 46 to 51 the notch takes the place of the clock, and Settings has a button for the usual calendar. On other desktops it is a separate window at the top of the screen.
 
 The notch is optional. Sending files works without it.
 
@@ -143,6 +148,8 @@ The phone and the laptop each keep the whole to-do list, so both work offline. T
 
 The phone sends its current notifications whenever they change. Clearing one in the notch does not clear it on the phone. Silent notifications, music players and downloads are left out. With the notch's switch off, the phone still sends them, but the laptop shows nothing. The switch in the app stops the sending.
 
+Music controls use MPRIS, the standard way to control players on Linux. When a player gives a web address for the album cover, as Spotify does, Fling downloads that picture and keeps only the latest one, in `~/.cache/fling`.
+
 Coding stats come straight from leetcode.com and codeforces.com, every 30 minutes and when you open the notch. They use your public profile, so Fling never needs a password. Without a username, Fling contacts neither site. The streak counts days with a submission. LeetCode's day starts at midnight UTC, and "at risk" means there is no submission yet today.
 
 If the laptop's address changes, the phone asks the local network for it and checks the certificate again.
@@ -165,11 +172,13 @@ If the laptop's address changes, the phone asks the local network for it and che
 
 **Notifications arrive late or not at all.** Some phones stop apps in the background. In the phone's settings, set Fling's battery use to **Unrestricted**. On GNOME, Do Not Disturb stops the pop-ups, but the list still fills.
 
+**A player does not show up under Music.** It has to support MPRIS. Most do, but some need a plugin for it, such as mpv with `mpv-mpris`. Spotify and browsers work as they are.
+
 **The notch says Fling is not running.** Run `fling install`.
 
 **Stats say "Not loaded".** Check the internet connection, then run `fling stats` to see the reason. LeetCode has no official API for this, so a change on their side can break it.
 
-**To remove the notch,** run `gnome-extensions uninstall fling@ankur17nith.github.io` on GNOME. On other desktops, delete `~/.local/bin/fling-notch` and `~/.config/autostart/fling-notch.desktop`.
+**To remove the notch,** run `gnome-extensions uninstall fling@ankur17nith.github.io` on GNOME. On other desktops, delete `~/.local/bin/fling-notch`, `~/.config/autostart/fling-notch.desktop` and the `fling-*` icons in `~/.local/share/icons/hicolor/scalable/actions`.
 
 **No notification on the laptop.** With the notch, files show up there instead. Without it, install `notify-send`, usually packaged as `libnotify` or `libnotify-bin`. Files arrive without it too.
 
@@ -211,7 +220,7 @@ FLING_BIN="$PWD/../linux/fling" ./gradlew testDebugUnitTest
 - [x] Animated notch with themes, on GNOME and other desktops
 - [x] To-do list that syncs with the phone
 - [x] LeetCode and Codeforces stats in the notch
-- [ ] Music controls in the notch
+- [x] Music controls in the notch
 - [x] Phone notifications in the notch, with an on/off switch
 
 ## Licence
