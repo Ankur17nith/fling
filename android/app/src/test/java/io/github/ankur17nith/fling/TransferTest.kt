@@ -1,0 +1,94 @@
+package io.github.ankur17nith.fling
+
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.util.concurrent.TimeUnit
+import kotlin.random.Random
+
+/** Runs the phone's code against the real Linux program, given in FLING_BIN. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class TransferTest {
+    @get:Rule val home = TemporaryFolder()
+    private var server: Process? = null
+    private lateinit var laptop: Laptop
+    private val inbox get() = File(home.root, "Downloads/Fling")
+
+    private fun fling(vararg args: String): Process =
+        ProcessBuilder(System.getenv("FLING_BIN"), *args).redirectErrorStream(true).apply {
+            environment()["HOME"] = home.root.path
+            environment()["XDG_CONFIG_HOME"] = File(home.root, ".config").path
+        }.start()
+
+    @Before fun start() {
+        assumeTrue("FLING_BIN is not set", System.getenv("FLING_BIN") != null)
+        val link = fling("pair").inputStream.bufferedReader().readLines().first { it.startsWith("fling://") }
+        laptop = checkNotNull(Laptop.fromLink(link)).copy(hosts = listOf("127.0.0.1"))
+        server = fling("run").also { it.inputStream.bufferedReader().readLine() }
+    }
+
+    @After fun stop() {
+        server?.destroy()
+        server?.waitFor(5, TimeUnit.SECONDS)
+    }
+
+    @Test fun sendsAFileUnchanged() {
+        val data = Random(1).nextBytes(20_000_000)
+        val client = LaptopClient(laptop)
+        val host = checkNotNull(client.findHost())
+        var last = 0L
+        client.send(host, "छुट्टी & beach #1.jpg", data.inputStream()) { last = it }
+        assertEquals(data.size.toLong(), last)
+        assertArrayEquals(data, File(inbox, "छुट्टी & beach #1.jpg").readBytes())
+    }
+
+    @Test fun findsTheLaptopAfterItsAddressChanged() {
+        assertNotNull(LaptopClient(laptop.copy(hosts = listOf("127.0.0.9"), port = laptop.port)).findHost())
+        assertNotNull(LaptopClient(laptop.copy(hosts = emptyList())).findHost())
+    }
+
+    @Test fun refusesAnotherCertificate() {
+        assertNull(LaptopClient(laptop.copy(fingerprint = "0".repeat(64))).findHost())
+    }
+
+    @Test fun reportsWhenThePairingWasReset() {
+        assertThrows(RejectedException::class.java) { LaptopClient(laptop.copy(token = "0".repeat(64))).findHost() }
+    }
+
+    @Test fun aFileThatFailsHalfwayIsNotKept() {
+        val bad = object : InputStream() {
+            var left = 300_000
+            override fun read() = if (left-- > 0) 1 else throw IOException("gone")
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (left <= 0) throw IOException("gone")
+                left -= len
+                return len
+            }
+        }
+        assertThrows(UnreadableException::class.java) { LaptopClient(laptop).send("127.0.0.1", "bad.jpg", bad) {} }
+        Thread.sleep(500)
+        assertEquals(emptyList<String>(), inbox.list().orEmpty().toList())
+    }
+
+    @Test fun ignoresOtherLinks() {
+        assertNull(Laptop.fromLink("https://example.com"))
+        assertNull(Laptop.fromLink("fling://pair?n=x"))
+        assertNull(Laptop.fromLink(null))
+        assertEquals(laptop, Laptop.fromLink(laptop.toLink()))
+    }
+}
