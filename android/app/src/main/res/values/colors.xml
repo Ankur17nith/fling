@@ -1,0 +1,10 @@
+<resources>
+    <!-- Ink on paper. The photos bring the colour; "spark" is the only accent. -->
+    <color name="background">#FFFFFF</color>
+    <color name="text">#111111</color>
+    <color name="muted">#6B6B6B</color>
+    <color name="tile">#F0F0F0</color>
+    <color name="surface">#F6F6F6</color>
+    <color name="spark">#FF5A36</color>
+    <color name="icon_background">#111111</color>
+</resources>
