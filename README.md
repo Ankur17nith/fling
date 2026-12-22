@@ -4,7 +4,7 @@
 
 # Fling
 
-**Hold a photo on your Android phone. It lands on your Linux laptop.**
+**Hold a photo on your Android phone and it lands on your Linux laptop. Keep one to-do list on both.**
 
 [![Build](https://github.com/Ankur17nith/fling/actions/workflows/build.yml/badge.svg)](https://github.com/Ankur17nith/fling/actions/workflows/build.yml)
 
@@ -18,9 +18,24 @@
 - **Send many at once.** Tap to select, then hold any photo or press Send.
 - **Send from other apps.** Use Share → Send to laptop.
 - **Send any file.** Pick documents, music or archives with Files.
-- **Stay local.** Files travel straight over your Wi-Fi or hotspot. No account, no cloud.
+- **Share one to-do list.** Write a to-do on the phone in class, and tick it off in the notch on your laptop.
+- **Stay local.** Everything travels straight over your Wi-Fi or hotspot. No account, no cloud.
 
 It needs Android 7 or newer and a Linux desktop on x86-64 or ARM64. It does not depend on a particular distribution or desktop environment.
+
+## The notch
+
+<img src="docs/notch.png" width="760" alt="The notch in the Glass, Frost, Ink and Dusk themes">
+
+The notch is a pill at the top of the screen, with the time and your next to-do.
+
+- **Click it, or press Super+T,** then type a to-do and press Enter.
+- **Photos from your phone** appear in it, with buttons to open them.
+- **Change the theme** with the coloured dots: Glass, Frost (light glassmorphism), Ink, Paper or Dusk.
+
+On GNOME 46 to 51 it takes the place of the clock, and the Calendar button opens the usual calendar. On other desktops it is a separate window at the top of the screen.
+
+The notch is optional. Sending files works without it.
 
 ## Get started
 
@@ -44,7 +59,25 @@ install -Dm755 fling-linux-amd64 ~/.local/bin/fling
 
 Install `fling.apk`, tap **Pair**, and scan the code. Without a camera, use **Paste link** instead.
 
-Files arrive in `Downloads/Fling`.
+Files arrive in `Downloads/Fling`. Tap **To-do** in the app for the list, or hold the app's icon and choose **New to-do**.
+
+### 4. Add the notch
+
+In the folder with the downloaded files, or in a copy of this repository:
+
+```bash
+sh notch/install.sh
+```
+
+**On GNOME,** log out and back in, then press Super+T.
+
+**On other desktops,** the script tells you if a package is missing. Then bind this command to a shortcut:
+
+```bash
+~/.local/bin/fling-notch --toggle
+```
+
+Sway and Hyprland do not start programs from the autostart folder, so start `~/.local/bin/fling-notch` in their config. For blur behind the glass on Hyprland, add a layer rule for the namespace `fling-notch`.
 
 ## Commands
 
@@ -72,12 +105,14 @@ sequenceDiagram
     L->>L: Save it and show a notification
 ```
 
+The phone and the laptop each keep the whole to-do list, so both work offline. The phone syncs when you open the list or change something, and about every 15 minutes in the background. If both changed the same to-do, the newer change wins. Ticked to-dos disappear the next day.
+
 If the laptop's address changes, the phone asks the local network for it and checks the certificate again.
 
 ## Security
 
 - The phone sends only to the laptop whose certificate was in the QR code.
-- The laptop accepts files only from phones that have the secret in that code, so **keep the code private**.
+- The laptop accepts files and to-dos only from phones that have the secret in that code, so **keep the code private**.
 - Received files never replace existing ones, and are never opened automatically. An interrupted transfer leaves no half file.
 - The pairing secret is left out of Android backups.
 
@@ -87,7 +122,13 @@ If the laptop's address changes, the phone asks the local network for it and che
 
 **It still cannot reach it.** Allow TCP and UDP port 47823 in your firewall.
 
-**No notification on the laptop.** Install `notify-send`, usually packaged as `libnotify` or `libnotify-bin`. Files arrive without it too.
+**A to-do from the notch is not on the phone yet.** The phone starts every sync. Open the to-do list on the phone to sync at once.
+
+**The notch says Fling is not running.** Run `fling install`.
+
+**To remove the notch,** run `gnome-extensions uninstall fling@ankur17nith.github.io` on GNOME. On other desktops, delete `~/.local/bin/fling-notch` and `~/.config/autostart/fling-notch.desktop`.
+
+**No notification on the laptop.** With the notch, files show up there instead. Without it, install `notify-send`, usually packaged as `libnotify` or `libnotify-bin`. Files arrive without it too.
 
 **Why can't I hold a photo inside WhatsApp or Instagram?** Android does not let one app read a long press, or the file under it, in another app. Use Share there.
 
@@ -117,16 +158,18 @@ FLING_BIN="$PWD/../linux/fling" ./gradlew testDebugUnitTest
 |---|---|
 | `android/` | The phone app, in Kotlin |
 | `linux/` | The laptop program, in Go |
+| `notch/gnome/` | The notch for GNOME, an extension in JavaScript |
+| `notch/desktop/` | The notch for other desktops, in Python with GTK |
 | `docs/` | Logo and screenshots |
 
 ## Roadmap
 
 - [x] Hold to send, share menu, file picker
-- [ ] Animated notch for GNOME, with a to-do list that syncs with the phone
+- [x] Animated notch with themes, on GNOME and other desktops
+- [x] To-do list that syncs with the phone
 - [ ] LeetCode and Codeforces stats in the notch
 - [ ] Music controls in the notch
 - [ ] Phone notifications in the notch, with an on/off switch
-- [ ] The notch on KDE, Hyprland and other desktops
 
 ## Licence
 
