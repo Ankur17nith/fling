@@ -1,140 +1,168 @@
-/* Shapes are shared; each theme below only sets colours and corners. */
-.fling-pill { padding: 0 16px; border-radius: 99px; }
-.fling-time { font-weight: 700; }
-.fling-dot { width: 6px; height: 6px; border-radius: 3px; margin: 0 9px; }
+/* Shapes are shared; each theme below only sets colours. */
+.fling-notch { color: #ffffff; }
+.fling-skin { background-color: #000000; border-radius: 0 0 16px 16px; transition-duration: 200ms; }
+.fling-open .fling-skin { border-radius: 0 0 28px 28px; }
+.fling-shoulder { color: #000000; }
 
-.fling-files { padding: 14px 18px; spacing: 12px; }
-.fling-preview { border-radius: 10px; }
+.fling-pill { padding: 0 16px; border-radius: 0 0 16px 16px; }
+.fling-on-bar .fling-skin, .fling-on-bar .fling-pill { border-radius: 0 0 6px 6px; }
+.fling-pill:focus { background-color: #2a2a2a; }
+.fling-pill-row { spacing: 10px; }
+.fling-pill-cover { width: 20px; height: 20px; border-radius: 6px; }
+.fling-count { spacing: 5px; }
+.fling-dot { width: 6px; height: 6px; border-radius: 3px; background-color: #ff5a36; }
+.fling-bars { spacing: 2px; height: 14px; }
+.fling-bar { width: 3px; border-radius: 2px; background-color: #ff5a36; }
+
+.fling-strong { font-weight: 700; }
 .fling-title { font-weight: 700; font-size: 11.5pt; }
+.fling-small { font-size: 9.5pt; }
+.fling-button { padding: 6px 14px; border-radius: 99px; }
 
-.fling-panel { padding: 12px 18px 18px; spacing: 12px; }
-.fling-button { padding: 6px 12px; border-radius: 99px; }
-.fling-swatch { width: 14px; height: 14px; border-radius: 99px; border: 2px solid transparent; margin-right: 8px; }
+.fling-files { padding: 14px 18px 16px; spacing: 12px; }
+.fling-preview { border-radius: 10px; }
+.fling-note-card { padding: 12px 22px 16px; text-align: left; }
+
+.fling-panel { padding: 8px 18px 20px; spacing: 14px; }
+.fling-tab { padding: 8px 2px 6px; border-radius: 14px; }
+.fling-tab-name { font-size: 8.5pt; font-weight: 600; margin-top: 4px; }
+.fling-page { spacing: 12px; }
+.fling-page-header { spacing: 10px; }
+.fling-message { padding: 10px 4px; }
+
+.fling-entry { padding: 10px 14px; border-radius: 14px; box-shadow: none; }
+.fling-entry:focus { box-shadow: none; }
+.fling-list { spacing: 2px; }
+.fling-row { padding: 8px 10px; border-radius: 12px; text-align: left; }
+.fling-ring { width: 16px; height: 16px; border-radius: 10px; margin-right: 12px; }
+
+.fling-song { spacing: 16px; }
+.fling-song-title { font-weight: 700; font-size: 14pt; }
+.fling-cover { width: 84px; height: 84px; border-radius: 16px; }
+.fling-progress-box { spacing: 2px; }
+.fling-seek { padding: 6px 0; }
+.fling-progress { height: 5px; border-radius: 3px; }
+.fling-progress-fill { height: 5px; border-radius: 3px; }
+.fling-controls { spacing: 18px; }
+.fling-control { padding: 11px; border-radius: 99px; }
+
+.fling-note { padding: 6px 14px 6px 0; spacing: 12px; }
+.fling-clear { padding: 6px; }
+.fling-switch { width: 34px; height: 16px; padding: 2px; border-radius: 99px; border: 2px solid transparent; }
+.fling-knob { width: 16px; height: 16px; border-radius: 99px; background-color: #ffffff; }
+
+.fling-stats { spacing: 8px; }
+.fling-card { padding: 12px 16px; border-radius: 16px; text-align: left; }
+
+.fling-theme-box { spacing: 2px; }
+.fling-swatch { width: 28px; height: 28px; border-radius: 99px; border: 2px solid rgba(128, 128, 128, 0.5); }
 .fling-swatch-glass { background-gradient-direction: vertical; background-gradient-start: #b9c6d6; background-gradient-end: #5d6b7c; }
 .fling-swatch-frost { background-gradient-direction: vertical; background-gradient-start: #ffffff; background-gradient-end: #a9d3f5; }
 .fling-swatch-ink { background-color: #000000; }
 .fling-swatch-paper { background-color: #ffffff; }
 .fling-swatch-dusk { background-color: #7b3fa0; }
-.fling-entry { padding: 10px 14px; border-radius: 14px; box-shadow: none; }
-.fling-entry:focus { box-shadow: none; }
 
-.fling-list { spacing: 2px; }
-.fling-row { padding: 8px 10px; border-radius: 12px; text-align: left; }
-.fling-ring { width: 16px; height: 16px; border-radius: 10px; margin-right: 12px; }
+.fling-glass.fling-open .fling-skin { background-color: rgba(28, 28, 30, 0.42); }
+.fling-shoulder.fling-glass.fling-open { color: rgba(28, 28, 30, 0.42); }
+.fling-glass.fling-open { color: #ffffff; }
+.fling-glass.fling-open .fling-muted, .fling-glass.fling-open .fling-done .fling-text { color: rgba(255, 255, 255, 0.72); }
+.fling-glass.fling-open .fling-row:hover, .fling-glass.fling-open .fling-row:focus, .fling-glass.fling-open .fling-tab:hover, .fling-glass.fling-open .fling-tab:focus { background-color: rgba(255, 255, 255, 0.13); }
+.fling-glass.fling-open .fling-button, .fling-glass.fling-open .fling-card, .fling-glass.fling-open .fling-cover { color: #ffffff; background-color: rgba(255, 255, 255, 0.13); }
+.fling-glass.fling-open .fling-button:hover, .fling-glass.fling-open .fling-button:focus, .fling-glass.fling-open .fling-card:hover, .fling-glass.fling-open .fling-card:focus, .fling-glass.fling-open .fling-control:hover, .fling-glass.fling-open .fling-control:focus, .fling-glass.fling-open .fling-tab:selected { background-color: rgba(255, 255, 255, 0.24); }
+.fling-glass.fling-open .fling-tab:selected:focus, .fling-glass.fling-open .fling-switch:focus { border: 2px solid rgba(255, 255, 255, 0.4); }
+.fling-glass.fling-open .fling-tab { color: rgba(255, 255, 255, 0.72); border: 2px solid transparent; }
+.fling-glass.fling-open .fling-tab:selected { color: #ffffff; }
+.fling-glass.fling-open .fling-entry { color: #ffffff; caret-color: #ff5a36; background-color: rgba(255, 255, 255, 0.13); border: 2px solid transparent; }
+.fling-glass.fling-open .fling-entry StLabel.hint-text { color: rgba(255, 255, 255, 0.72); }
+.fling-glass.fling-open .fling-entry:focus { border-color: rgba(255, 255, 255, 0.4); }
+.fling-glass.fling-open .fling-ring { border: 2px solid rgba(255, 255, 255, 0.72); color: #1c1c1e; }
+.fling-glass.fling-open .fling-row:hover .fling-ring { border-color: #ff5a36; }
+.fling-glass.fling-open .fling-done .fling-ring { background-color: #ffffff; border-color: #ffffff; }
+.fling-glass.fling-open .fling-switch, .fling-glass.fling-open .fling-progress { background-color: rgba(255, 255, 255, 0.24); }
+.fling-glass.fling-open .fling-switch:checked, .fling-glass.fling-open .fling-progress-fill { background-color: #ff5a36; }
+.fling-glass.fling-open .fling-play { color: #1c1c1e; background-color: #ffffff; }
+.fling-glass.fling-open .fling-play:hover, .fling-glass.fling-open .fling-play:focus { color: #ffffff; background-color: #ff5a36; }
 
-.fling-stats { spacing: 8px; }
-.fling-card { padding: 10px 14px; border-radius: 14px; text-align: left; }
-.fling-small { font-size: 9.5pt; }
+.fling-frost.fling-open .fling-skin { background-gradient-direction: vertical; background-gradient-start: rgba(255, 255, 255, 0.68); background-gradient-end: rgba(255, 255, 255, 0.46); }
+.fling-shoulder.fling-frost.fling-open { color: rgba(255, 255, 255, 0.68); }
+.fling-frost.fling-open { color: #0d1117; }
+.fling-frost.fling-open .fling-muted, .fling-frost.fling-open .fling-done .fling-text { color: rgba(13, 17, 23, 0.74); }
+.fling-frost.fling-open .fling-row:hover, .fling-frost.fling-open .fling-row:focus, .fling-frost.fling-open .fling-tab:hover, .fling-frost.fling-open .fling-tab:focus { background-color: rgba(255, 255, 255, 0.4); }
+.fling-frost.fling-open .fling-button, .fling-frost.fling-open .fling-card, .fling-frost.fling-open .fling-cover { color: #0d1117; background-color: rgba(255, 255, 255, 0.4); }
+.fling-frost.fling-open .fling-button:hover, .fling-frost.fling-open .fling-button:focus, .fling-frost.fling-open .fling-card:hover, .fling-frost.fling-open .fling-card:focus, .fling-frost.fling-open .fling-control:hover, .fling-frost.fling-open .fling-control:focus, .fling-frost.fling-open .fling-tab:selected { background-color: rgba(255, 255, 255, 0.65); }
+.fling-frost.fling-open .fling-tab:selected:focus, .fling-frost.fling-open .fling-switch:focus { border: 2px solid rgba(13, 17, 23, 0.28); }
+.fling-frost.fling-open .fling-tab { color: rgba(13, 17, 23, 0.74); border: 2px solid transparent; }
+.fling-frost.fling-open .fling-tab:selected { color: #0d1117; }
+.fling-frost.fling-open .fling-entry { color: #0d1117; caret-color: #e0401c; background-color: rgba(255, 255, 255, 0.4); border: 2px solid transparent; }
+.fling-frost.fling-open .fling-entry StLabel.hint-text { color: rgba(13, 17, 23, 0.74); }
+.fling-frost.fling-open .fling-entry:focus { border-color: rgba(13, 17, 23, 0.28); }
+.fling-frost.fling-open .fling-ring { border: 2px solid rgba(13, 17, 23, 0.74); color: #ffffff; }
+.fling-frost.fling-open .fling-row:hover .fling-ring { border-color: #e0401c; }
+.fling-frost.fling-open .fling-done .fling-ring { background-color: #0d1117; border-color: #0d1117; }
+.fling-frost.fling-open .fling-switch, .fling-frost.fling-open .fling-progress { background-color: rgba(255, 255, 255, 0.65); }
+.fling-frost.fling-open .fling-switch:checked, .fling-frost.fling-open .fling-progress-fill { background-color: #e0401c; }
+.fling-frost.fling-open .fling-play { color: #ffffff; background-color: #0d1117; }
+.fling-frost.fling-open .fling-play:hover, .fling-frost.fling-open .fling-play:focus { color: #ffffff; background-color: #e0401c; }
 
-.fling-notes { spacing: 8px; }
-.fling-notes-header { spacing: 10px; }
-.fling-note { padding: 6px 14px 6px 0; spacing: 12px; }
-.fling-note-card { padding: 12px 20px 14px; text-align: left; }
-.fling-clear { padding: 6px; }
-.fling-switch { width: 34px; height: 16px; padding: 2px; border-radius: 99px; border: 2px solid transparent; }
-.fling-knob { width: 16px; height: 16px; border-radius: 99px; }
+.fling-ink.fling-open .fling-skin { background-color: #000000; }
+.fling-shoulder.fling-ink.fling-open { color: #000000; }
+.fling-ink.fling-open { color: #f5f5f5; }
+.fling-ink.fling-open .fling-muted, .fling-ink.fling-open .fling-done .fling-text { color: #9a9a9a; }
+.fling-ink.fling-open .fling-row:hover, .fling-ink.fling-open .fling-row:focus, .fling-ink.fling-open .fling-tab:hover, .fling-ink.fling-open .fling-tab:focus { background-color: #1f1f1f; }
+.fling-ink.fling-open .fling-button, .fling-ink.fling-open .fling-card, .fling-ink.fling-open .fling-cover { color: #f5f5f5; background-color: #1f1f1f; }
+.fling-ink.fling-open .fling-button:hover, .fling-ink.fling-open .fling-button:focus, .fling-ink.fling-open .fling-card:hover, .fling-ink.fling-open .fling-card:focus, .fling-ink.fling-open .fling-control:hover, .fling-ink.fling-open .fling-control:focus, .fling-ink.fling-open .fling-tab:selected { background-color: #363636; }
+.fling-ink.fling-open .fling-tab:selected:focus, .fling-ink.fling-open .fling-switch:focus { border: 2px solid #5a5a5a; }
+.fling-ink.fling-open .fling-tab { color: #9a9a9a; border: 2px solid transparent; }
+.fling-ink.fling-open .fling-tab:selected { color: #f5f5f5; }
+.fling-ink.fling-open .fling-entry { color: #f5f5f5; caret-color: #ff5a36; background-color: #1f1f1f; border: 2px solid transparent; }
+.fling-ink.fling-open .fling-entry StLabel.hint-text { color: #9a9a9a; }
+.fling-ink.fling-open .fling-entry:focus { border-color: #5a5a5a; }
+.fling-ink.fling-open .fling-ring { border: 2px solid #9a9a9a; color: #000000; }
+.fling-ink.fling-open .fling-row:hover .fling-ring { border-color: #ff5a36; }
+.fling-ink.fling-open .fling-done .fling-ring { background-color: #f5f5f5; border-color: #f5f5f5; }
+.fling-ink.fling-open .fling-switch, .fling-ink.fling-open .fling-progress { background-color: #363636; }
+.fling-ink.fling-open .fling-switch:checked, .fling-ink.fling-open .fling-progress-fill { background-color: #ff5a36; }
+.fling-ink.fling-open .fling-play { color: #000000; background-color: #f5f5f5; }
+.fling-ink.fling-open .fling-play:hover, .fling-ink.fling-open .fling-play:focus { color: #ffffff; background-color: #ff5a36; }
 
-.fling-glass .fling-skin { background-color: rgba(255, 255, 255, 0.26); border-radius: 99px; }
-.fling-glass.fling-open .fling-skin { background-color: rgba(28, 28, 30, 0.42); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 24px; }
-.fling-glass { color: #ffffff; }
-.fling-glass .fling-muted, .fling-glass .fling-next, .fling-glass .fling-done .fling-text { color: rgba(255, 255, 255, 0.72); }
-.fling-glass .fling-pill:focus, .fling-glass .fling-row:hover, .fling-glass .fling-row:focus { background-color: rgba(255, 255, 255, 0.13); }
-.fling-glass .fling-button, .fling-glass .fling-card { color: #ffffff; background-color: rgba(255, 255, 255, 0.13); }
-.fling-glass .fling-button:hover, .fling-glass .fling-button:focus, .fling-glass .fling-card:hover, .fling-glass .fling-card:focus { background-color: rgba(255, 255, 255, 0.24); }
-.fling-glass .fling-swatch { border-color: rgba(255, 255, 255, 0.4); }
-.fling-glass .fling-swatch:selected, .fling-glass .fling-swatch:focus { border-color: #ff5a36; }
-.fling-glass .fling-switch { background-color: rgba(255, 255, 255, 0.24); }
-.fling-glass .fling-switch:checked { background-color: #ff5a36; }
-.fling-glass .fling-switch:focus { border-color: #ffffff; }
-.fling-glass .fling-knob { background-color: #ffffff; }
-.fling-glass .fling-entry { color: #ffffff; caret-color: #ff5a36; background-color: rgba(255, 255, 255, 0.13); border: 2px solid transparent; }
-.fling-glass .fling-entry StLabel.hint-text { color: rgba(255, 255, 255, 0.72); }
-.fling-glass .fling-entry:focus { border-color: rgba(255, 255, 255, 0.4); }
-.fling-glass .fling-dot { background-color: #ff5a36; }
-.fling-glass .fling-ring { border: 2px solid rgba(255, 255, 255, 0.72); color: #1c1c1e; }
-.fling-glass .fling-row:hover .fling-ring { border-color: #ff5a36; }
-.fling-glass .fling-done .fling-ring { background-color: #ffffff; border-color: #ffffff; }
+.fling-paper.fling-open .fling-skin { background-color: #ffffff; }
+.fling-shoulder.fling-paper.fling-open { color: #ffffff; }
+.fling-paper.fling-open { color: #111111; }
+.fling-paper.fling-open .fling-muted, .fling-paper.fling-open .fling-done .fling-text { color: #6b6b6b; }
+.fling-paper.fling-open .fling-row:hover, .fling-paper.fling-open .fling-row:focus, .fling-paper.fling-open .fling-tab:hover, .fling-paper.fling-open .fling-tab:focus { background-color: #f0f0f0; }
+.fling-paper.fling-open .fling-button, .fling-paper.fling-open .fling-card, .fling-paper.fling-open .fling-cover { color: #111111; background-color: #f0f0f0; }
+.fling-paper.fling-open .fling-button:hover, .fling-paper.fling-open .fling-button:focus, .fling-paper.fling-open .fling-card:hover, .fling-paper.fling-open .fling-card:focus, .fling-paper.fling-open .fling-control:hover, .fling-paper.fling-open .fling-control:focus, .fling-paper.fling-open .fling-tab:selected { background-color: #e0e0e0; }
+.fling-paper.fling-open .fling-tab:selected:focus, .fling-paper.fling-open .fling-switch:focus { border: 2px solid #b5b5b5; }
+.fling-paper.fling-open .fling-tab { color: #6b6b6b; border: 2px solid transparent; }
+.fling-paper.fling-open .fling-tab:selected { color: #111111; }
+.fling-paper.fling-open .fling-entry { color: #111111; caret-color: #ff5a36; background-color: #f0f0f0; border: 2px solid transparent; }
+.fling-paper.fling-open .fling-entry StLabel.hint-text { color: #6b6b6b; }
+.fling-paper.fling-open .fling-entry:focus { border-color: #b5b5b5; }
+.fling-paper.fling-open .fling-ring { border: 2px solid #6b6b6b; color: #ffffff; }
+.fling-paper.fling-open .fling-row:hover .fling-ring { border-color: #ff5a36; }
+.fling-paper.fling-open .fling-done .fling-ring { background-color: #111111; border-color: #111111; }
+.fling-paper.fling-open .fling-switch, .fling-paper.fling-open .fling-progress { background-color: #e0e0e0; }
+.fling-paper.fling-open .fling-switch:checked, .fling-paper.fling-open .fling-progress-fill { background-color: #ff5a36; }
+.fling-paper.fling-open .fling-play { color: #ffffff; background-color: #111111; }
+.fling-paper.fling-open .fling-play:hover, .fling-paper.fling-open .fling-play:focus { color: #ffffff; background-color: #ff5a36; }
 
-.fling-frost .fling-skin { background-color: rgba(255, 255, 255, 0.55); border: 1px solid rgba(255, 255, 255, 0.7); border-radius: 99px; }
-.fling-frost.fling-open .fling-skin { background-gradient-direction: vertical; background-gradient-start: rgba(255, 255, 255, 0.68); background-gradient-end: rgba(255, 255, 255, 0.46); border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 24px; }
-.fling-frost { color: #0d1117; }
-.fling-frost .fling-muted, .fling-frost .fling-next, .fling-frost .fling-done .fling-text { color: rgba(13, 17, 23, 0.74); }
-.fling-frost .fling-pill:focus, .fling-frost .fling-row:hover, .fling-frost .fling-row:focus { background-color: rgba(255, 255, 255, 0.40); }
-.fling-frost .fling-button, .fling-frost .fling-card { color: #0d1117; background-color: rgba(255, 255, 255, 0.40); }
-.fling-frost .fling-button:hover, .fling-frost .fling-button:focus, .fling-frost .fling-card:hover, .fling-frost .fling-card:focus { background-color: rgba(255, 255, 255, 0.65); }
-.fling-frost .fling-swatch { border-color: rgba(13, 17, 23, 0.28); }
-.fling-frost .fling-swatch:selected, .fling-frost .fling-swatch:focus { border-color: #e0401c; }
-.fling-frost .fling-switch { background-color: rgba(255, 255, 255, 0.65); }
-.fling-frost .fling-switch:checked { background-color: #e0401c; }
-.fling-frost .fling-switch:focus { border-color: #0d1117; }
-.fling-frost .fling-knob { background-color: #ffffff; }
-.fling-frost .fling-entry { color: #0d1117; caret-color: #e0401c; background-color: rgba(255, 255, 255, 0.40); border: 2px solid transparent; }
-.fling-frost .fling-entry StLabel.hint-text { color: rgba(13, 17, 23, 0.74); }
-.fling-frost .fling-entry:focus { border-color: rgba(13, 17, 23, 0.28); }
-.fling-frost .fling-dot { background-color: #e0401c; }
-.fling-frost .fling-ring { border: 2px solid rgba(13, 17, 23, 0.74); color: #ffffff; }
-.fling-frost .fling-row:hover .fling-ring { border-color: #e0401c; }
-.fling-frost .fling-done .fling-ring { background-color: #0d1117; border-color: #0d1117; }
-
-.fling-ink .fling-skin { background-color: #000000; border-radius: 0 0 16px 16px; }
-.fling-ink.fling-open .fling-skin { background-color: #000000; border-radius: 0 0 26px 26px; }
-.fling-ink { color: #f5f5f5; }
-.fling-ink .fling-muted, .fling-ink .fling-next, .fling-ink .fling-done .fling-text { color: #9a9a9a; }
-.fling-ink .fling-pill:focus, .fling-ink .fling-row:hover, .fling-ink .fling-row:focus { background-color: #1f1f1f; }
-.fling-ink .fling-button, .fling-ink .fling-card { color: #f5f5f5; background-color: #1f1f1f; }
-.fling-ink .fling-button:hover, .fling-ink .fling-button:focus, .fling-ink .fling-card:hover, .fling-ink .fling-card:focus { background-color: #363636; }
-.fling-ink .fling-swatch { border-color: #5a5a5a; }
-.fling-ink .fling-swatch:selected, .fling-ink .fling-swatch:focus { border-color: #ff5a36; }
-.fling-ink .fling-switch { background-color: #363636; }
-.fling-ink .fling-switch:checked { background-color: #ff5a36; }
-.fling-ink .fling-switch:focus { border-color: #f5f5f5; }
-.fling-ink .fling-knob { background-color: #ffffff; }
-.fling-ink .fling-entry { color: #f5f5f5; caret-color: #ff5a36; background-color: #1f1f1f; border: 2px solid transparent; }
-.fling-ink .fling-entry StLabel.hint-text { color: #9a9a9a; }
-.fling-ink .fling-entry:focus { border-color: #5a5a5a; }
-.fling-ink .fling-dot { background-color: #ff5a36; }
-.fling-ink .fling-ring { border: 2px solid #9a9a9a; color: #000000; }
-.fling-ink .fling-row:hover .fling-ring { border-color: #ff5a36; }
-.fling-ink .fling-done .fling-ring { background-color: #f5f5f5; border-color: #f5f5f5; }
-
-.fling-paper .fling-skin { background-color: #ffffff; border-radius: 99px; }
-.fling-paper.fling-open .fling-skin { background-color: #ffffff; border-radius: 24px; }
-.fling-paper { color: #111111; }
-.fling-paper .fling-muted, .fling-paper .fling-next, .fling-paper .fling-done .fling-text { color: #6b6b6b; }
-.fling-paper .fling-pill:focus, .fling-paper .fling-row:hover, .fling-paper .fling-row:focus { background-color: #f0f0f0; }
-.fling-paper .fling-button, .fling-paper .fling-card { color: #111111; background-color: #f0f0f0; }
-.fling-paper .fling-button:hover, .fling-paper .fling-button:focus, .fling-paper .fling-card:hover, .fling-paper .fling-card:focus { background-color: #e0e0e0; }
-.fling-paper .fling-swatch { border-color: #b5b5b5; }
-.fling-paper .fling-swatch:selected, .fling-paper .fling-swatch:focus { border-color: #ff5a36; }
-.fling-paper .fling-switch { background-color: #e0e0e0; }
-.fling-paper .fling-switch:checked { background-color: #ff5a36; }
-.fling-paper .fling-switch:focus { border-color: #111111; }
-.fling-paper .fling-knob { background-color: #ffffff; }
-.fling-paper .fling-entry { color: #111111; caret-color: #ff5a36; background-color: #f0f0f0; border: 2px solid transparent; }
-.fling-paper .fling-entry StLabel.hint-text { color: #6b6b6b; }
-.fling-paper .fling-entry:focus { border-color: #b5b5b5; }
-.fling-paper .fling-dot { background-color: #ff5a36; }
-.fling-paper .fling-ring { border: 2px solid #6b6b6b; color: #ffffff; }
-.fling-paper .fling-row:hover .fling-ring { border-color: #ff5a36; }
-.fling-paper .fling-done .fling-ring { background-color: #111111; border-color: #111111; }
-
-.fling-dusk .fling-skin { background-color: #24122f; border-radius: 0 0 16px 16px; }
-.fling-dusk.fling-open .fling-skin { background-gradient-direction: vertical; background-gradient-start: #24122f; background-gradient-end: #431c4d; border-radius: 0 0 26px 26px; }
-.fling-dusk { color: #fbeffa; }
-.fling-dusk .fling-muted, .fling-dusk .fling-next, .fling-dusk .fling-done .fling-text { color: #c9a9cf; }
-.fling-dusk .fling-pill:focus, .fling-dusk .fling-row:hover, .fling-dusk .fling-row:focus { background-color: rgba(255, 255, 255, 0.10); }
-.fling-dusk .fling-button, .fling-dusk .fling-card { color: #fbeffa; background-color: rgba(255, 255, 255, 0.10); }
-.fling-dusk .fling-button:hover, .fling-dusk .fling-button:focus, .fling-dusk .fling-card:hover, .fling-dusk .fling-card:focus { background-color: rgba(255, 255, 255, 0.20); }
-.fling-dusk .fling-swatch { border-color: rgba(255, 255, 255, 0.35); }
-.fling-dusk .fling-swatch:selected, .fling-dusk .fling-swatch:focus { border-color: #ff7a59; }
-.fling-dusk .fling-switch { background-color: rgba(255, 255, 255, 0.20); }
-.fling-dusk .fling-switch:checked { background-color: #ff7a59; }
-.fling-dusk .fling-switch:focus { border-color: #fbeffa; }
-.fling-dusk .fling-knob { background-color: #ffffff; }
-.fling-dusk .fling-entry { color: #fbeffa; caret-color: #ff7a59; background-color: rgba(255, 255, 255, 0.10); border: 2px solid transparent; }
-.fling-dusk .fling-entry StLabel.hint-text { color: #c9a9cf; }
-.fling-dusk .fling-entry:focus { border-color: rgba(255, 255, 255, 0.35); }
-.fling-dusk .fling-dot { background-color: #ff7a59; }
-.fling-dusk .fling-ring { border: 2px solid #c9a9cf; color: #24122f; }
-.fling-dusk .fling-row:hover .fling-ring { border-color: #ff7a59; }
-.fling-dusk .fling-done .fling-ring { background-color: #fbeffa; border-color: #fbeffa; }
+.fling-dusk.fling-open .fling-skin { background-gradient-direction: vertical; background-gradient-start: #24122f; background-gradient-end: #431c4d; }
+.fling-shoulder.fling-dusk.fling-open { color: #24122f; }
+.fling-dusk.fling-open { color: #fbeffa; }
+.fling-dusk.fling-open .fling-muted, .fling-dusk.fling-open .fling-done .fling-text { color: #c9a9cf; }
+.fling-dusk.fling-open .fling-row:hover, .fling-dusk.fling-open .fling-row:focus, .fling-dusk.fling-open .fling-tab:hover, .fling-dusk.fling-open .fling-tab:focus { background-color: rgba(255, 255, 255, 0.10); }
+.fling-dusk.fling-open .fling-button, .fling-dusk.fling-open .fling-card, .fling-dusk.fling-open .fling-cover { color: #fbeffa; background-color: rgba(255, 255, 255, 0.10); }
+.fling-dusk.fling-open .fling-button:hover, .fling-dusk.fling-open .fling-button:focus, .fling-dusk.fling-open .fling-card:hover, .fling-dusk.fling-open .fling-card:focus, .fling-dusk.fling-open .fling-control:hover, .fling-dusk.fling-open .fling-control:focus, .fling-dusk.fling-open .fling-tab:selected { background-color: rgba(255, 255, 255, 0.20); }
+.fling-dusk.fling-open .fling-tab:selected:focus, .fling-dusk.fling-open .fling-switch:focus { border: 2px solid rgba(255, 255, 255, 0.35); }
+.fling-dusk.fling-open .fling-tab { color: #c9a9cf; border: 2px solid transparent; }
+.fling-dusk.fling-open .fling-tab:selected { color: #fbeffa; }
+.fling-dusk.fling-open .fling-entry { color: #fbeffa; caret-color: #ff7a59; background-color: rgba(255, 255, 255, 0.10); border: 2px solid transparent; }
+.fling-dusk.fling-open .fling-entry StLabel.hint-text { color: #c9a9cf; }
+.fling-dusk.fling-open .fling-entry:focus { border-color: rgba(255, 255, 255, 0.35); }
+.fling-dusk.fling-open .fling-ring { border: 2px solid #c9a9cf; color: #24122f; }
+.fling-dusk.fling-open .fling-row:hover .fling-ring { border-color: #ff7a59; }
+.fling-dusk.fling-open .fling-done .fling-ring { background-color: #fbeffa; border-color: #fbeffa; }
+.fling-dusk.fling-open .fling-switch, .fling-dusk.fling-open .fling-progress { background-color: rgba(255, 255, 255, 0.20); }
+.fling-dusk.fling-open .fling-switch:checked, .fling-dusk.fling-open .fling-progress-fill { background-color: #ff7a59; }
+.fling-dusk.fling-open .fling-play { color: #24122f; background-color: #fbeffa; }
+.fling-dusk.fling-open .fling-play:hover, .fling-dusk.fling-open .fling-play:focus { color: #ffffff; background-color: #ff7a59; }
