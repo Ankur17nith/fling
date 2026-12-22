@@ -56,9 +56,10 @@ function wrappingLabel(text, style_class) {
  * black shape morphs between them.
  */
 export class Notch {
-    constructor({onAdd, onDone, onTheme}) {
+    constructor({onAdd, onDone, onOpen, onTheme}) {
         this._onAdd = onAdd;
         this._onDone = onDone;
+        this._onOpen = onOpen;
         this._onTheme = onTheme;
         this._theme = 'ink';
         this._todos = null;
@@ -161,7 +162,9 @@ export class Notch {
         });
         this._scroll.set_child(this._list);
         this._message = wrappingLabel('', 'fling-muted');
-        for (const child of [header, this._entry, this._message, this._scroll])
+        this._stats = new St.BoxLayout({style_class: 'fling-stats', x_expand: true, visible: false});
+        this._stats.layout_manager.homogeneous = true;
+        for (const child of [header, this._entry, this._message, this._scroll, this._stats])
             this._panel.add_child(child);
         this._shell.add_child(this._panel);
     }
@@ -193,6 +196,34 @@ export class Notch {
         this._updatePill();
         this._updateList();
         this._morph(this._shape, true);
+    }
+
+    /** @param {object[]} cards one for each coding site, ready to display */
+    setStats(cards) {
+        this._stats.destroy_all_children();
+        for (const card of cards)
+            this._stats.add_child(this._statsCard(card));
+        this._stats.visible = cards.length > 0;
+        if (this._shape === this._panel)
+            this._morph(this._panel, true);
+    }
+
+    _statsCard({site, headline, lines, url}) {
+        const button = new St.Button({
+            style_class: 'fling-card', can_focus: true, x_expand: true, x_align: Clutter.ActorAlign.FILL,
+            accessible_name: [site, headline, ...lines].join(', '),
+        });
+        const box = column({x_expand: true});
+        box.add_child(label(site, 'fling-muted fling-small'));
+        box.add_child(label(headline, 'fling-title'));
+        for (const line of lines)
+            box.add_child(label(line, 'fling-muted fling-small'));
+        button.set_child(box);
+        button.connect('clicked', () => {
+            this.close();
+            this._launch(url, `Fling could not open ${site}`);
+        });
+        return button;
     }
 
     _updatePill() {
@@ -286,16 +317,20 @@ export class Notch {
     _openFiles(folder) {
         const file = Gio.File.new_for_path(this._files[0]);
         const target = folder || this._files.length > 1 ? file.get_parent() : file;
-        Gio.AppInfo.launch_default_for_uri_async(target.get_uri(),
+        this._launch(target.get_uri(), 'Fling could not open the file');
+        this._clearTimer();
+        this._morph(this._pill, true);
+    }
+
+    _launch(uri, failure) {
+        Gio.AppInfo.launch_default_for_uri_async(uri,
             global.create_app_launch_context(0, -1), null, (_source, result) => {
                 try {
                     Gio.AppInfo.launch_default_for_uri_finish(result);
                 } catch (e) {
-                    Main.notifyError('Fling could not open the file', e.message);
+                    Main.notifyError(failure, e.message);
                 }
             });
-        this._clearTimer();
-        this._morph(this._pill, true);
     }
 
     toggle() {
@@ -315,7 +350,9 @@ export class Notch {
             focus: this._entry.visible ? this._entry : this._panel,
             onUngrab: () => this._morph(this._pill, true),
         });
-        if (!grabbed)
+        if (grabbed)
+            this._onOpen();
+        else
             this._morph(this._pill, true);
     }
 
