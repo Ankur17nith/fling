@@ -19,18 +19,20 @@
 - **Send from other apps.** Use Share → Send to laptop.
 - **Send any file.** Pick documents, music or archives with Files.
 - **Share one to-do list.** Write a to-do on the phone in class, and tick it off in the notch on your laptop.
-- **Stay local.** Everything travels straight over your Wi-Fi or hotspot. No account, no cloud.
+- **See your LeetCode and Codeforces stats** in the notch.
+- **Stay local.** Files and to-dos travel straight over your Wi-Fi or hotspot. No account, no cloud.
 
 It needs Android 7 or newer and a Linux desktop on x86-64 or ARM64. It does not depend on a particular distribution or desktop environment.
 
 ## The notch
 
-<img src="docs/notch.png" width="760" alt="The notch in the Glass, Frost, Ink and Dusk themes">
+<img src="docs/notch.png" width="760" alt="The notch with to-dos and coding stats, in the Glass, Frost, Ink and Dusk themes">
 
 The notch is a pill at the top of the screen, with the time and your next to-do.
 
 - **Click it, or press Super+T,** then type a to-do and press Enter.
 - **Photos from your phone** appear in it, with buttons to open them.
+- **LeetCode and Codeforces** show your solved problems, streak and rating. Click a card to open your profile.
 - **Change the theme** with the coloured dots: Glass, Frost (light glassmorphism), Ink, Paper or Dusk.
 
 On GNOME 46 to 51 it takes the place of the clock, and the Calendar button opens the usual calendar. On other desktops it is a separate window at the top of the screen.
@@ -79,6 +81,20 @@ sh notch/install.sh
 
 Sway and Hyprland do not start programs from the autostart folder, so start `~/.local/bin/fling-notch` in their config. For blur behind the glass on Hyprland, add a layer rule for the namespace `fling-notch`.
 
+### 5. Add your coding stats
+
+Give your usernames once, for either site or both:
+
+```bash
+~/.local/bin/fling stats leetcode YOUR_USERNAME
+```
+
+```bash
+~/.local/bin/fling stats codeforces YOUR_HANDLE
+```
+
+The cards appear in the notch at once.
+
 ## Commands
 
 | Command | What it does |
@@ -87,6 +103,9 @@ Sway and Hyprland do not start programs from the autostart folder, so start `~/.
 | `fling pair` | Show the QR code for pairing |
 | `fling run` | Receive files in this terminal |
 | `fling dir [PATH]` | Show or change where files are saved |
+| `fling stats` | Show your LeetCode and Codeforces stats |
+| `fling stats SITE USERNAME` | Show a site in the notch (`leetcode` or `codeforces`) |
+| `fling stats SITE --off` | Stop showing a site |
 | `fling reset` | Forget every paired phone |
 | `fling uninstall` | Stop starting at login |
 
@@ -107,6 +126,8 @@ sequenceDiagram
 
 The phone and the laptop each keep the whole to-do list, so both work offline. The phone syncs when you open the list or change something, and about every 15 minutes in the background. If both changed the same to-do, the newer change wins. Ticked to-dos disappear the next day.
 
+Coding stats come straight from leetcode.com and codeforces.com, every 30 minutes and when you open the notch. They use your public profile, so Fling never needs a password. Without a username, Fling contacts neither site. The streak counts days with a submission. LeetCode's day starts at midnight UTC, and "at risk" means there is no submission yet today.
+
 If the laptop's address changes, the phone asks the local network for it and checks the certificate again.
 
 ## Security
@@ -125,6 +146,8 @@ If the laptop's address changes, the phone asks the local network for it and che
 **A to-do from the notch is not on the phone yet.** The phone starts every sync. Open the to-do list on the phone to sync at once.
 
 **The notch says Fling is not running.** Run `fling install`.
+
+**Stats say "Not loaded".** Check the internet connection, then run `fling stats` to see the reason. LeetCode has no official API for this, so a change on their side can break it.
 
 **To remove the notch,** run `gnome-extensions uninstall fling@ankur17nith.github.io` on GNOME. On other desktops, delete `~/.local/bin/fling-notch` and `~/.config/autostart/fling-notch.desktop`.
 
@@ -167,7 +190,7 @@ FLING_BIN="$PWD/../linux/fling" ./gradlew testDebugUnitTest
 - [x] Hold to send, share menu, file picker
 - [x] Animated notch with themes, on GNOME and other desktops
 - [x] To-do list that syncs with the phone
-- [ ] LeetCode and Codeforces stats in the notch
+- [x] LeetCode and Codeforces stats in the notch
 - [ ] Music controls in the notch
 - [ ] Phone notifications in the notch, with an on/off switch
 
