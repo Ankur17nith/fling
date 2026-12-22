@@ -3,9 +3,11 @@ package io.github.ankur17nith.fling
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -83,6 +85,22 @@ class TransferTest {
         assertThrows(UnreadableException::class.java) { LaptopClient(laptop).send("127.0.0.1", "bad.jpg", bad) {} }
         Thread.sleep(500)
         assertEquals(emptyList<String>(), inbox.list().orEmpty().toList())
+    }
+
+    @Test fun todosGoBothWays() {
+        val phone = Todos(File(home.root, "phone.json"))
+        val tablet = Todos(File(home.root, "tablet.json"))
+        val client = LaptopClient(laptop)
+        phone.add("from phone")
+        assertTrue(phone.sync(client))
+        tablet.add("from tablet")
+        assertTrue(tablet.sync(client))
+        assertEquals(setOf("from phone", "from tablet"), tablet.today().map { it.text }.toSet())
+        tablet.setDone(tablet.today().first { it.text == "from phone" }.id, true)
+        tablet.sync(client)
+        phone.sync(client)
+        assertEquals(listOf("from tablet" to false, "from phone" to true), phone.today().map { it.text to it.done })
+        assertFalse(phone.sync(LaptopClient(laptop.copy(fingerprint = "0".repeat(64)))))
     }
 
     @Test fun ignoresOtherLinks() {

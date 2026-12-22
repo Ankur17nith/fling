@@ -90,6 +90,27 @@ class LaptopClient(private val laptop: Laptop) {
         }
     }
 
+    /** Sends our to-do list and returns the laptop's merged one, both as JSON. */
+    fun swapTodos(host: String, json: String): String {
+        val c = open(host, "/v1/todos")
+        try {
+            val body = json.encodeToByteArray()
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.readTimeout = 10_000
+            c.setFixedLengthStreamingMode(body.size)
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(body) }
+            return when (c.responseCode) {
+                200 -> c.inputStream.use { it.readBytes().decodeToString() }
+                401 -> throw RejectedException()
+                else -> throw NotSavedException()
+            }
+        } finally {
+            c.disconnect()
+        }
+    }
+
     private fun open(host: String, path: String): HttpsURLConnection {
         val c = URL("https", host, laptop.port, path).openConnection(Proxy.NO_PROXY) as HttpsURLConnection
         c.sslSocketFactory = sockets
@@ -138,14 +159,18 @@ class LaptopClient(private val laptop: Laptop) {
         return found.toList()
     }
 
-    private fun broadcastAddresses(): List<InetAddress> =
-        NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
-            .filter { it.isUp && !it.isLoopback }
-            .flatMap { it.interfaceAddresses }
-            .mapNotNull { it.broadcast }
+    companion object {
+        private const val BUFFER = 64 * 1024
 
-    private companion object {
-        const val BUFFER = 64 * 1024
+        /** Whether the phone is on a Wi-Fi or hotspot, and not only on mobile data. */
+        fun onLocalNetwork() = broadcastAddresses().isNotEmpty()
+
+        // Mobile data links have no broadcast address.
+        private fun broadcastAddresses(): List<InetAddress> =
+            NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+                .filter { it.isUp && !it.isLoopback }
+                .flatMap { it.interfaceAddresses }
+                .mapNotNull { it.broadcast }
     }
 }
 
