@@ -31,43 +31,66 @@ PATH = "/io/github/ankur17nith/Fling"
 NOTCH_NAME = NAME + ".Notch"
 APP_ID = NAME + ".DesktopNotch"
 
-OPEN_WIDTH = 380
-LIST_HEIGHT = 220
-NOTES_HEIGHT = 170
+OPEN_WIDTH = 400
+PILL_HEIGHT = 34
+LIST_HEIGHT = 300
 PANEL_MARGIN = 18
-PILL_TEXT_CHARS = 28
+# The curves that join the notch to the screen edge.
+SHOULDER = 12
 MORPH_MS = 260
 CARD_MS = 6000
 PICTURES = (".jpg", ".jpeg", ".png", ".webp", ".gif")
 
-# name: (label, floating, top, bottom, text, muted, soft, hover, line, spark, check)
+TABS = {"todo": "To-do", "music": "Music", "phone": "Phone", "code": "Code", "settings": "Settings"}
+BAR_HEIGHTS = ((5, 12, 8), (11, 6, 13), (7, 13, 5), (13, 9, 11))
+BAR_MS = 220
+NO_STATS = """See your LeetCode and Codeforces stats here. In a terminal, run:
+fling stats leetcode YOUR_USERNAME
+fling stats codeforces YOUR_HANDLE"""
+
+# name: (label, top, bottom, text, muted, soft, hover, line, spark, check)
 THEMES = {
-    "glass": ("Glass", True, "rgba(38,38,42,0.92)", "rgba(28,28,30,0.90)", "#ffffff", "rgba(255,255,255,0.72)",
+    "glass": ("Glass", "rgba(38,38,42,0.92)", "rgba(28,28,30,0.90)", "#ffffff", "rgba(255,255,255,0.72)",
               "rgba(255,255,255,0.13)", "rgba(255,255,255,0.24)", "rgba(255,255,255,0.4)", "#ff5a36", "#1c1c1e"),
-    "frost": ("Frost", True, "rgba(255,255,255,0.94)", "rgba(226,238,250,0.90)", "#0d1117", "rgba(13,17,23,0.74)",
+    "frost": ("Frost", "rgba(255,255,255,0.94)", "rgba(226,238,250,0.90)", "#0d1117", "rgba(13,17,23,0.74)",
               "rgba(13,17,23,0.06)", "rgba(13,17,23,0.12)", "rgba(13,17,23,0.28)", "#e0401c", "#ffffff"),
-    "ink": ("Ink", False, "#000000", "#000000", "#f5f5f5", "#9a9a9a",
+    "ink": ("Ink", "#000000", "#000000", "#f5f5f5", "#9a9a9a",
             "#1f1f1f", "#363636", "#5a5a5a", "#ff5a36", "#000000"),
-    "paper": ("Paper", True, "#ffffff", "#ffffff", "#111111", "#6b6b6b",
+    "paper": ("Paper", "#ffffff", "#ffffff", "#111111", "#6b6b6b",
               "#f0f0f0", "#e0e0e0", "#b5b5b5", "#ff5a36", "#ffffff"),
-    "dusk": ("Dusk", False, "#24122f", "#431c4d", "#fbeffa", "#c9a9cf",
+    "dusk": ("Dusk", "#24122f", "#431c4d", "#fbeffa", "#c9a9cf",
              "rgba(255,255,255,0.10)", "rgba(255,255,255,0.20)", "rgba(255,255,255,0.35)", "#ff7a59", "#24122f"),
 }
 SWATCHES = {"glass": "#8b99aa", "frost": "#cfe6fa", "ink": "#000000", "paper": "#ffffff", "dusk": "#7b3fa0"}
 
 
 def css_for(theme):
-    _, _, _, _, text, muted, soft, hover, line, spark, check = THEMES[theme]
+    _, _, _, text, muted, soft, hover, line, spark, check = THEMES[theme]
     swatches = "\n".join(f".swatch-{k} {{ background: {v}; }}" for k, v in SWATCHES.items())
     return f"""
 window {{ background: transparent; }}
 * {{ color: {text}; font-size: 14px; text-shadow: none; -gtk-icon-shadow: none; }}
 button, entry {{ background: none; border: none; box-shadow: none; outline: none; min-height: 0; min-width: 0; }}
-.pill {{ padding: 0 16px; border-radius: 99px; }}
-.pill:focus {{ background: {soft}; }}
+.pill {{ padding: 0 16px; }}
+.pill * {{ color: #ffffff; }}
+.pill .dot {{ color: #ff5a36; font-size: 9px; }}
+.title {{ font-weight: 700; font-size: 15.5px; }}
+.song {{ font-weight: 700; font-size: 19px; }}
+.tab {{ padding: 8px 2px 6px; border-radius: 14px; }}
+.tab * {{ color: {muted}; }}
+.tab label {{ font-size: 11.5px; font-weight: 600; }}
+.tab:hover, .tab:focus {{ background: {soft}; }}
+.tab:checked {{ background: {hover}; }}
+.tab:checked * {{ color: {text}; }}
+.control {{ padding: 11px; border-radius: 99px; }}
+.control:hover, .control:focus {{ background: {hover}; }}
+.control:disabled {{ opacity: 0.35; }}
+.play {{ background: {text}; }}
+.play * {{ color: {check}; }}
+.play:hover, .play:focus {{ background: {spark}; }}
+.play:hover *, .play:focus * {{ color: #ffffff; }}
 .strong {{ font-weight: 700; }}
 .muted, .muted label {{ color: {muted}; }}
-.dot {{ color: {spark}; }}
 .action {{ padding: 6px 12px; border-radius: 99px; background: {soft}; }}
 .action:hover, .action:focus {{ background: {hover}; }}
 .card {{ padding: 10px 14px; border-radius: 14px; background: {soft}; }}
@@ -80,8 +103,7 @@ switch:checked {{ background: {spark}; }}
 switch:focus {{ border-color: {text}; outline: none; }}
 switch slider {{ min-width: 16px; min-height: 16px; margin: 0; border: none; border-radius: 99px; box-shadow: none; background: #ffffff; }}
 switch image {{ color: transparent; }}
-.swatch {{ min-width: 14px; min-height: 14px; padding: 0; border-radius: 99px; border: 2px solid {line}; }}
-.swatch:checked, .swatch:focus {{ border-color: {spark}; }}
+.swatch {{ min-width: 28px; min-height: 28px; border-radius: 99px; border: 2px solid rgba(128,128,128,0.5); }}
 {swatches}
 entry {{ padding: 10px 14px; border-radius: 14px; background: {soft}; caret-color: {spark}; border: 2px solid transparent; }}
 entry:focus {{ border-color: {line}; }}
@@ -135,11 +157,13 @@ class Service:
         self.refresh()
         self._load_stats()
         self._load_notes()
+        self.load_music()
 
     def _stopped(self):
         self.notch.set_todos(None)
         self.notch.set_stats([])
         self.notch.set_notes(False, False, [])
+        self.notch.set_music(None)
 
     def _signal(self, _bus, _sender, _path, _interface, name, args):
         if name == "TodosChanged":
@@ -148,6 +172,8 @@ class Service:
             self._load_stats()
         elif name == "FilesReceived":
             self.notch.show_files(args.unpack()[0])
+        elif name == "MusicChanged":
+            self.load_music()
         elif name == "NotificationsChanged":
             self._load_notes()
         elif name == "NotificationArrived":
@@ -158,6 +184,22 @@ class Service:
 
     def _load_stats(self):
         self._call("GetStats", None, lambda result: self.notch.set_stats(result[0]))
+
+    def load_music(self):
+        fields = ("app", "title", "artist", "cover", "playing",
+                  "can_previous", "can_next", "can_seek", "position", "length")
+
+        def show(result):
+            song = dict(zip(fields, result[0]))
+            self.notch.set_music(song if song["title"] else None)
+
+        self._call("GetMusic", None, show)
+
+    def control_music(self, action):
+        self._call("ControlMusic", GLib.Variant("(s)", (action,)), lambda _: None)
+
+    def seek_music(self, position):
+        self._call("SeekMusic", GLib.Variant("(x)", (position,)), lambda _: None)
 
     def _load_notes(self):
         self._call("GetNotifications", None, lambda result: self.notch.set_notes(*result))
@@ -218,14 +260,46 @@ def make_button(child, action, *classes):
     return add_class(button, *classes)
 
 
-def rounded(cr, x, y, w, h, top, bottom):
-    top, bottom = min(top, w / 2, h / 2), min(bottom, w / 2, h / 2)
-    cr.new_sub_path()
-    cr.arc(x + w - top, y + top, top, -math.pi / 2, 0)
-    cr.arc(x + w - bottom, y + h - bottom, bottom, 0, math.pi / 2)
-    cr.arc(x + bottom, y + h - bottom, bottom, math.pi / 2, math.pi)
-    cr.arc(x + top, y + top, top, math.pi, 1.5 * math.pi)
+def make_column(*children, spacing=0, **options):
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=spacing, **options)
+    for child in children:
+        box.add(child)
+    return box
+
+
+def make_icon(name, size):
+    """One of Fling's own icons, which the installer puts in the icon folder."""
+    icon = Gtk.Image.new_from_icon_name(f"fling-{name}-symbolic", Gtk.IconSize.BUTTON)
+    icon.set_pixel_size(size)
+    return icon
+
+
+def notch_outline(cr, w, h, shoulder, corner):
+    """Hangs from the top edge: curved out at the top, round at the bottom."""
+    corner = min(corner, h / 2)
+    left, right = shoulder, w - shoulder
+    cr.move_to(0, 0)
+    cr.arc(0, shoulder, shoulder, -math.pi / 2, 0)
+    cr.arc_negative(left + corner, h - corner, corner, math.pi, math.pi / 2)
+    cr.arc_negative(right - corner, h - corner, corner, math.pi / 2, 0)
+    cr.arc(w, shoulder, shoulder, math.pi, 1.5 * math.pi)
     cr.close_path()
+
+
+def round_rectangle(cr, x, y, w, h, r):
+    r = min(r, w / 2, h / 2)
+    cr.new_sub_path()
+    cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+    cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+    cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+    cr.arc(x + r, y + r, r, math.pi, 1.5 * math.pi)
+    cr.close_path()
+
+
+def clock(milliseconds):
+    minutes, seconds = divmod(int(milliseconds) // 1000, 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}:{minutes:02}:{seconds:02}" if hours else f"{minutes}:{seconds:02}"
 
 
 def rgba(text):
@@ -234,17 +308,95 @@ def rgba(text):
     return color
 
 
+class Cover(Gtk.DrawingArea):
+    """A square picture with round corners."""
+
+    def __init__(self, size, radius):
+        super().__init__(valign=Gtk.Align.CENTER)
+        self.set_size_request(size, size)
+        self.size, self.radius = size, radius
+        self.path = self.picture = None
+        self.connect("draw", self._draw)
+
+    def load(self, path):
+        """Says whether there is a picture to show."""
+        if path != self.path:
+            self.path, self.picture = path, None
+            try:
+                if path:
+                    side = self.size * self.get_scale_factor()
+                    width, height = GdkPixbuf.Pixbuf.get_file_info(path)[1:3]
+                    scale = side / min(width, height)
+                    self.picture = GdkPixbuf.Pixbuf.new_from_file_at_scale(
+                        path, math.ceil(width * scale), math.ceil(height * scale), False)
+            except (GLib.Error, ZeroDivisionError):
+                pass  # Not a picture; the page shows an icon instead.
+            self.queue_draw()
+        return self.picture is not None
+
+    def _draw(self, _widget, cr):
+        round_rectangle(cr, 0, 0, self.size, self.size, self.radius)
+        if not self.picture:
+            color = self.get_style_context().get_color(Gtk.StateFlags.NORMAL)
+            cr.set_source_rgba(color.red, color.green, color.blue, 0.13)
+            cr.fill()
+        else:
+            cr.clip()
+            scale = self.get_scale_factor()
+            cr.scale(1 / scale, 1 / scale)
+            side = self.size * scale
+            Gdk.cairo_set_source_pixbuf(
+                cr, self.picture, (side - self.picture.get_width()) / 2, (side - self.picture.get_height()) / 2)
+            cr.paint()
+
+
+class SoundBars(Gtk.DrawingArea):
+    """Three small bars that move while music plays."""
+
+    def __init__(self):
+        super().__init__(valign=Gtk.Align.CENTER, no_show_all=True)
+        self.set_size_request(13, 14)
+        self.step = self.timer = 0
+        self.connect("draw", self._draw)
+
+    def set_playing(self, playing):
+        self.set_visible(playing)
+        moving = playing and Gtk.Settings.get_default().get_property("gtk-enable-animations")
+        if moving and not self.timer:
+            self.timer = GLib.timeout_add(BAR_MS, self._move)
+        elif not moving and self.timer:
+            GLib.source_remove(self.timer)
+            self.timer = 0
+
+    def _move(self):
+        self.step += 1
+        self.queue_draw()
+        return GLib.SOURCE_CONTINUE
+
+    def _draw(self, _widget, cr):
+        color = rgba("#ff5a36")
+        cr.set_source_rgb(color.red, color.green, color.blue)
+        for i, height in enumerate(BAR_HEIGHTS[self.step % len(BAR_HEIGHTS)]):
+            round_rectangle(cr, i * 5, (14 - height) / 2, 3, height, 1.5)
+            cr.fill()
+
+
 class Notch(Gtk.ApplicationWindow):
-    """One shape that morphs between a pill, a card for something new and an open panel."""
+    """A notch at the top edge, like the one of a phone. Closed, it is black and
+    shows the clock. It grows into a card for something new, or into a panel
+    that shows one page at a time."""
 
     def __init__(self, app):
         super().__init__(application=app, title="Fling")
         self.settings = Settings()
         self.todos = None
         self.files = []
+        self.song = None
+        self.song_at = 0
+        self.tab = "todo"
         self.shape = "pill"
         self.size = None
-        self.morph_id = self.card_id = self.blur_id = 0
+        self.morph_id = self.card_id = self.blur_id = self.progress_id = 0
         self.wayland = "Wayland" in type(Gdk.Display.get_default()).__name__
 
         self.set_decorated(False)
@@ -253,6 +405,7 @@ class Notch(Gtk.ApplicationWindow):
         self.see_through = visual is not None and self.get_screen().is_composited()
         if visual:
             self.set_visual(visual)
+        self.shoulder = SHOULDER if self.see_through else 0
         self.css = Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_screen(
             self.get_screen(), self.css, Gtk.STYLE_PROVIDER_PRIORITY_USER)
@@ -278,24 +431,25 @@ class Notch(Gtk.ApplicationWindow):
         self.set_theme(self.settings.theme, save=False)
         self._tick()
 
-        self.stats.set_no_show_all(True)
-        self.notes.show_all()
-        self.notes.set_no_show_all(True)
-        self.notes.hide()
-        self.service = Service(self)
         self.show_all()
-        self._refresh_list()
+        self.set_todos(None)
+        self.set_notes(False, False, [])
+        self.set_stats([])
+        self.set_music(None)
+        self.select_tab("todo")
         self._morph(False)
+        self.service = Service(self)
 
     # Building
 
     def _build_pill(self):
         row = Gtk.Box(spacing=9, valign=Gtk.Align.CENTER)
         self.time = make_label("", "strong")
+        self.pill_cover = Cover(20, 6)
         self.dot = make_label("●", "dot")
-        self.next = make_label("", "muted")
-        self.next.set_max_width_chars(PILL_TEXT_CHARS)
-        for child in (self.time, self.dot, self.next):
+        self.count = make_label("", "strong")
+        self.bars = SoundBars()
+        for child in (self.pill_cover, self.time, self.dot, self.count, self.bars):
             row.add(child)
         pill = make_button(row, self.open_panel, "pill")
         pill.set_valign(Gtk.Align.FILL)
@@ -325,7 +479,7 @@ class Notch(Gtk.ApplicationWindow):
         scroll.add(self.note_box)
         card = Gtk.EventBox(visible_window=False, above_child=True)
         card.add(scroll)
-        card.connect("button-release-event", lambda *_: self.open_panel())
+        card.connect("button-release-event", lambda *_: self.open_panel("phone"))
         return card
 
     def _build_note_text(self, app, title, text, when=""):
@@ -338,48 +492,111 @@ class Notch(Gtk.ApplicationWindow):
             box.add(make_label(text, wrap=True))
         return box
 
-    def _build_notes(self):
-        self.notes = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        header = Gtk.Box(spacing=10)
+    def _build_panel(self):
+        tabs = Gtk.Box(homogeneous=True)
+        self.tabs = {}
+        for tab, name in TABS.items():
+            label = Gtk.Label(label=name)
+            button = make_button(
+                make_column(make_icon(tab, 18), label, spacing=4), lambda t=tab: self.select_tab(t), "tab")
+            button.get_accessible().set_name(name)
+            self.tabs[tab] = button, label
+            tabs.add(button)
+        self.pages = Gtk.Stack(vhomogeneous=False)
+        for tab, page in (("todo", self._build_todo_page()), ("music", self._build_music_page()),
+                          ("phone", self._build_phone_page()), ("code", self._build_code_page()),
+                          ("settings", self._build_settings_page()),
+                          ("offline", make_label("Fling is not running. Start it with: fling install",
+                                                 "muted", wrap=True))):
+            # Without this a short page would be stretched.
+            page.set_valign(Gtk.Align.START)
+            self.pages.add_named(page, tab)
+        return make_column(tabs, self.pages, spacing=14, margin_start=PANEL_MARGIN, margin_end=PANEL_MARGIN,
+                           margin_top=8, margin_bottom=20)
+
+    def _build_todo_page(self):
+        self.entry = Gtk.Entry(placeholder_text="Add a to-do", max_length=500)
+        self.entry.connect("activate", lambda _: self._submit())
+        self.nothing = make_label("Nothing to do. Type above, or add one on your phone.", "muted", wrap=True)
+        self.list = make_column(spacing=2)
+        self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.scroll.add(self.list)
+        return make_column(self.entry, self.nothing, self.scroll, spacing=12)
+
+    def _build_music_page(self):
+        self.no_music = make_label(
+            "Nothing is playing. Start a song in Spotify, YouTube or any other player.", "muted", wrap=True)
+        self.cover = Cover(84, 16)
+        self.no_cover = make_icon("music", 32)
+        cover = Gtk.Overlay(valign=Gtk.Align.CENTER)
+        cover.add(self.cover)
+        cover.add_overlay(self.no_cover)
+        self.player_name = make_label("", "muted", "small")
+        self.song_title = make_label("", "song")
+        self.artist = make_label("", "muted")
+        top = Gtk.Box(spacing=16)
+        top.add(cover)
+        top.pack_start(make_column(self.player_name, self.song_title, self.artist, valign=Gtk.Align.CENTER),
+                       True, True, 0)
+
+        self.track = Gtk.DrawingArea()
+        self.track.set_size_request(-1, 17)
+        self.track.connect("draw", self._draw_track)
+        seek = Gtk.EventBox(visible_window=False, above_child=True)
+        seek.add(self.track)
+        seek.connect("button-release-event", self._seek)
+        self.now = make_label("", "muted", "small")
+        self.length = make_label("", "muted", "small")
+        times = Gtk.Box()
+        times.pack_start(self.now, True, True, 0)
+        times.add(self.length)
+        self.progress = make_column(seek, times)
+
+        controls = Gtk.Box(spacing=18, halign=Gtk.Align.CENTER)
+        self.controls = {}
+        for action, icon, size, name in (("previous", "previous", 18, "Previous song"),
+                                         ("play-pause", "play", 22, "Play"), ("next", "next", 18, "Next song")):
+            button = make_button(make_icon(icon, size), lambda a=action: self.service.control_music(a), "control")
+            button.get_accessible().set_name(name)
+            self.controls[action] = button
+            controls.add(button)
+        add_class(self.controls["play-pause"], "play")
+        self.player = make_column(top, self.progress, controls, spacing=12)
+        return make_column(self.no_music, self.player)
+
+    def _build_phone_page(self):
+        self.phone_header = Gtk.Box(spacing=10)
         self.clear = make_button(
             Gtk.Label(label="Clear"), lambda: self.service.clear_notifications(self.note_keys), "action")
         self.switch = Gtk.Switch(valign=Gtk.Align.CENTER)
         self.switch.get_accessible().set_name("Phone notifications")
         self.switch_id = self.switch.connect(
             "notify::active", lambda *_: self.service.show_notifications(self.switch.get_active()))
-        header.pack_start(make_label("Phone notifications", "strong"), True, True, 0)
-        header.add(self.clear)
-        header.add(self.switch)
-        self.note_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.phone_header.pack_start(make_label("Phone notifications", "title"), True, True, 0)
+        self.phone_header.add(self.clear)
+        self.phone_header.add(self.switch)
+        self.phone_message = make_label("", "muted", wrap=True)
+        self.note_list = make_column(spacing=2)
         self.note_scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.note_scroll.add(self.note_list)
-        self.notes.add(header)
-        self.notes.add(self.note_scroll)
-        return self.notes
+        return make_column(self.phone_header, self.phone_message, self.note_scroll, spacing=10)
 
-    def _build_panel(self):
-        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
-                        margin_start=PANEL_MARGIN, margin_end=PANEL_MARGIN, margin_top=14, margin_bottom=18)
-        header = Gtk.Box(spacing=8)
-        self.big_time = make_label("", "strong")
-        header.pack_start(self.big_time, True, True, 0)
+    def _build_code_page(self):
+        self.stats = Gtk.Box(spacing=8, homogeneous=True)
+        self.no_stats = make_label(NO_STATS, "muted", wrap=True)
+        return make_column(self.stats, self.no_stats)
+
+    def _build_settings_page(self):
+        row = Gtk.Box(homogeneous=True)
         self.swatches = {}
         for theme, (name, *_rest) in THEMES.items():
-            swatch = make_button(Gtk.Box(), lambda t=theme: self.set_theme(t), "swatch", f"swatch-{theme}")
-            swatch.set_tooltip_text(f"{name} theme")
-            swatch.get_accessible().set_name(f"{name} theme")
-            self.swatches[theme] = swatch
-            header.add(swatch)
-        self.entry = Gtk.Entry(placeholder_text="Add a to-do", max_length=500)
-        self.entry.connect("activate", lambda _: self._submit())
-        self.message = make_label("", "muted", wrap=True)
-        self.list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
-        self.scroll.add(self.list)
-        self.stats = Gtk.Box(spacing=8, homogeneous=True)
-        for child in (header, self.entry, self.message, self.scroll, self._build_notes(), self.stats):
-            panel.add(child)
-        return panel
+            swatch = add_class(Gtk.Box(halign=Gtk.Align.CENTER), "swatch", f"swatch-{theme}")
+            button = make_button(make_column(swatch, Gtk.Label(label=name), spacing=6),
+                                 lambda t=theme: self.set_theme(t), "tab")
+            button.get_accessible().set_name(f"{name} theme")
+            self.swatches[theme] = button
+            row.add(button)
+        return make_column(make_label("Theme", "title"), row, spacing=12)
 
     def _build_row(self, todo, text, done):
         ring = add_class(Gtk.Box(valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER), "ring")
@@ -470,15 +687,14 @@ class Notch(Gtk.ApplicationWindow):
     def _target(self):
         widget = self.shapes[self.shape]
         if self.shape == "pill":
-            return widget.get_preferred_width()[1], 32
+            return widget.get_preferred_width()[1], PILL_HEIGHT
         width = min(OPEN_WIDTH, self._monitor().width)
         if self.shape == "note":
             return width, self.note_box.get_preferred_height_for_width(width)[1]
         # GTK overestimates a scrolled list of wrapped text, so measure it here.
-        for scroll, content, limit in ((self.scroll, self.list, LIST_HEIGHT),
-                                       (self.note_scroll, self.note_list, NOTES_HEIGHT)):
+        for scroll, content in ((self.scroll, self.list), (self.note_scroll, self.note_list)):
             height = content.get_preferred_height_for_width(width - 2 * PANEL_MARGIN)[1]
-            scroll.set_size_request(-1, min(height, limit))
+            scroll.set_size_request(-1, min(height, LIST_HEIGHT))
         return width, widget.get_preferred_height_for_width(width)[1]
 
     def _morph(self, animate=True):
@@ -508,29 +724,29 @@ class Notch(Gtk.ApplicationWindow):
     def _resize(self, size):
         self.size = size
         width, height = (math.ceil(v) for v in size)
-        gap = 5 if THEMES[self.settings.theme][1] else 0
-        self.canvas.set_size_request(width, height)
-        self.canvas.move(self.stack, (width - self.stack.get_size_request()[0]) // 2, 0)
-        self.resize(width, height)
+        outer = width + 2 * self.shoulder
+        self.canvas.set_size_request(outer, height)
+        self.canvas.move(self.stack, (outer - self.stack.get_size_request()[0]) // 2, 0)
+        self.resize(outer, height)
         if self.wayland:
             # Layer-shell takes the window's size from its size request.
-            self.set_size_request(width, height)
-            GtkLayerShell.set_margin(self, GtkLayerShell.Edge.TOP, gap)
+            self.set_size_request(outer, height)
         else:
             area = self._monitor()
-            self.move(area.x + (area.width - width) // 2, area.y + gap)
+            self.move(area.x + (area.width - outer) // 2, area.y)
         self.queue_draw()
 
     def _draw(self, _widget, cr):
         width, height = self.get_allocated_width(), self.get_allocated_height()
-        _, floating, top, bottom, *_rest = THEMES[self.settings.theme]
+        _, top, bottom, *_rest = THEMES[self.settings.theme]
+        if self.shape == "pill":
+            top = bottom = "#000000"
         cr.set_operator(cairo.Operator.SOURCE)
         cr.set_source_rgba(0, 0, 0, 0)
         cr.paint()
         cr.set_operator(cairo.Operator.OVER)
-        radius = 16 if self.shape == "pill" else 24
         if self.see_through:
-            rounded(cr, 0, 0, width, height, radius if floating else 0, radius)
+            notch_outline(cr, width, height, self.shoulder, 16 if self.shape == "pill" else 28)
         else:
             cr.rectangle(0, 0, width, height)
         shade = cairo.LinearGradient(0, 0, 0, height)
@@ -538,12 +754,16 @@ class Notch(Gtk.ApplicationWindow):
             shade.add_color_stop_rgba(stop, color.red, color.green, color.blue, color.alpha if self.see_through else 1)
         cr.set_source(shade)
         cr.fill()
-        if self.settings.theme in ("glass", "frost") and self.see_through:
-            rounded(cr, 0.5, 0.5, width - 1, height - 1, radius, radius)
-            cr.set_source_rgba(1, 1, 1, 0.16 if self.settings.theme == "glass" else 0.85)
-            cr.set_line_width(1)
-            cr.stroke()
         return False
+
+    def _draw_track(self, track, cr):
+        _, _, _, _, _, _, hover, _, spark, _ = THEMES[self.settings.theme]
+        width = track.get_allocated_width()
+        for color, part in ((hover, 1), (spark, self._position() / self.song["length"] if self.song else 0)):
+            if part * width >= 1:
+                Gdk.cairo_set_source_rgba(cr, rgba(color))
+                round_rectangle(cr, 0, 6, width * part, 5, 2.5)
+                cr.fill()
 
     # Behaviour
 
@@ -561,22 +781,107 @@ class Notch(Gtk.ApplicationWindow):
 
     def _tick(self):
         now = GLib.DateTime.new_now_local()
-        clock = now.format("%b %-d  %H:%M")
-        self.time.set_text(clock)
-        self.big_time.set_text(clock)
+        self.time.set_text(now.format("%b %-d  %H:%M"))
         GLib.timeout_add(int((60 - now.get_seconds()) * 1000) + 50, self._tick)
         if self.size and self.shape == "pill":
             self._morph()
         return GLib.SOURCE_REMOVE
 
+    def select_tab(self, tab):
+        self.tab = tab
+        for name, (button, _) in self.tabs.items():
+            if name == tab:
+                button.set_state_flags(Gtk.StateFlags.CHECKED, False)
+            else:
+                button.unset_state_flags(Gtk.StateFlags.CHECKED)
+        offline = self.todos is None and tab != "settings"
+        self.pages.set_visible_child_name("offline" if offline else tab)
+        if self.shape == "panel":
+            if tab == "todo" and not offline:
+                self.entry.grab_focus()
+            self._update_progress()
+            self._morph()
+
+    def set_music(self, song):
+        """Shows what plays now; song is None when nothing does."""
+        self.song, self.song_at = song, time.monotonic()
+        self.no_music.set_visible(song is None)
+        self.player.set_visible(song is not None)
+        self.pill_cover.load(song["cover"] if song else None)
+        if song:
+            self.no_cover.set_visible(not self.cover.load(song["cover"]))
+            self.player_name.set_text(song["app"])
+            self.song_title.set_text(song["title"])
+            self.artist.set_text(song["artist"])
+            self.artist.set_visible(bool(song["artist"]))
+            self.progress.set_visible(song["length"] > 0)
+            self.length.set_text(clock(song["length"]))
+            play = self.controls["play-pause"]
+            play.get_child().set_from_icon_name(
+                "fling-pause-symbolic" if song["playing"] else "fling-play-symbolic", Gtk.IconSize.BUTTON)
+            play.get_accessible().set_name("Pause" if song["playing"] else "Play")
+            self.controls["previous"].set_sensitive(song["can_previous"])
+            self.controls["next"].set_sensitive(song["can_next"])
+        self._update_progress()
+        self._update_pill()
+        self._morph()
+
+    def _position(self):
+        passed = (time.monotonic() - self.song_at) * 1000 if self.song["playing"] else 0
+        return min(self.song["position"] + passed, self.song["length"])
+
+    def _update_progress(self):
+        """Players do not report every second, so count while someone looks."""
+        if not self.song or self.shape != "panel" or self.tab != "music":
+            return
+        self.now.set_text(clock(self._position()))
+        self.track.queue_draw()
+        if self.song["playing"] and not self.progress_id:
+            def tick():
+                self.progress_id = 0
+                self._update_progress()
+                return GLib.SOURCE_REMOVE
+
+            self.progress_id = GLib.timeout_add_seconds(1, tick)
+
+    def _seek(self, track, event):
+        if self.song and self.song["can_seek"]:
+            part = min(max(event.x / track.get_allocated_width(), 0), 1)
+            self.service.seek_music(int(part * self.song["length"]))
+
+    def _update_pill(self):
+        playing = bool(self.song and self.song["playing"])
+        left = sum(not done for _, _, done in self.todos or [])
+        self.count.set_text(str(left))
+        # Music takes the place of the number of to-dos, so the notch stays small.
+        for widget in (self.dot, self.count):
+            widget.set_visible(left > 0 and not playing)
+        self.bars.set_playing(playing and self.shape == "pill")
+        self.pill_cover.set_visible(playing and self.pill_cover.picture is not None)
+
     def set_todos(self, todos):
         self.todos = todos
-        self._refresh_list()
+        for row in self.list.get_children():
+            row.destroy()
+        for todo in todos or []:
+            self.list.add(self._build_row(*todo))
+        self.list.show_all()
+        self.scroll.set_visible(bool(todos))
+        self.nothing.set_visible(not todos)
+        left = sum(not done for _, _, done in todos or [])
+        self.tabs["todo"][1].set_text(f"To-do ({left})" if left else "To-do")
+        self._update_pill()
+        self.select_tab(self.tab)
         self._morph()
 
     def set_notes(self, set_up, on, notes):
-        """The section stays hidden until a phone has sent notifications once."""
-        self.notes.set_visible(set_up)
+        """The switch stays hidden until a phone has sent notifications once."""
+        self.phone_header.set_visible(set_up)
+        self.phone_message.set_visible(not notes)
+        self.phone_message.set_text(
+            "To see your phone’s notifications here, turn on “Show notifications on laptop” in the Fling app."
+            if not set_up else "Nothing new on your phone." if on else "Notifications are off.")
+        self.tabs["phone"][1].set_text(f"Phone ({len(notes)})" if notes else "Phone")
         with self.switch.handler_block(self.switch_id):
             self.switch.set_active(on)
         self.note_keys = [key for key, *_ in notes]
@@ -618,26 +923,9 @@ class Notch(Gtk.ApplicationWindow):
         for card in cards:
             self.stats.add(self._build_card(*card))
         self.stats.set_visible(bool(cards))
+        self.no_stats.set_visible(not cards)
         if self.shape == "panel":
             self._morph()
-
-    def _refresh_list(self):
-        todos = self.todos or []
-        following = next((text for _, text, done in todos if not done), None)
-        self.next.set_text(following or "")
-        self.next.set_visible(bool(following))
-        self.dot.set_visible(bool(following))
-        for row in self.list.get_children():
-            row.destroy()
-        for todo in todos:
-            self.list.add(self._build_row(*todo))
-        self.list.show_all()
-        self.scroll.set_visible(bool(todos))
-        self.message.set_visible(not todos)
-        self.entry.set_visible(self.todos is not None)
-        self.message.set_text(
-            "Fling is not running. Start it with: fling install" if self.todos is None
-            else "Nothing to do. Type above, or add one on your phone.")
 
     def _submit(self):
         text = self.entry.get_text().strip()
@@ -664,6 +952,7 @@ class Notch(Gtk.ApplicationWindow):
     def _show_card(self, shape):
         """Shows a card for a few seconds."""
         self.shape = shape
+        self._update_pill()
         self._morph()
         self._stop_card_timer()
         self.card_id = GLib.timeout_add(CARD_MS, self._hide_card)
@@ -671,12 +960,13 @@ class Notch(Gtk.ApplicationWindow):
     def _show_pill(self):
         self._stop_card_timer()
         self.shape = "pill"
+        self._update_pill()
         self._morph()
 
     def _hide_card(self):
         x, y = self.get_window().get_device_position(
             Gdk.Display.get_default().get_default_seat().get_pointer())[1:3]
-        if 0 <= x < self.size[0] and 0 <= y < self.size[1] and not self.wayland:
+        if 0 <= x - self.shoulder < self.size[0] and 0 <= y < self.size[1] and not self.wayland:
             return GLib.SOURCE_CONTINUE
         self.card_id = 0
         self._show_pill()
@@ -699,21 +989,24 @@ class Notch(Gtk.ApplicationWindow):
         except GLib.Error as e:
             print(f"fling-notch: could not open {uri}: {e.message}", file=sys.stderr)
 
-    def open_panel(self):
+    def open_panel(self, tab=None):
+        """Shows one page; the last one by default."""
         if self.shape == "panel":
             return
         self._stop_card_timer()
         self.shape = "panel"
-        self._morph()
+        self._update_pill()
         self._keyboard(True)
-        self.service.refresh_stats()
-        if self.entry.get_visible():
-            self.entry.grab_focus()
+        self.select_tab(tab or self.tab)
+        if self.todos is not None:
+            self.service.refresh_stats()
+            self.service.load_music()
 
     def close_panel(self):
         if self.shape != "panel":
             return
         self.shape = "pill"
+        self._update_pill()
         self.set_focus(None)
         self._keyboard(False)
         self._morph()
@@ -741,7 +1034,7 @@ class Notch(Gtk.ApplicationWindow):
         if self.shape == "panel":
             self.close_panel()
         else:
-            self.open_panel()
+            self.open_panel("todo")
 
     def _key(self, _widget, event):
         if event.keyval == Gdk.KEY_Escape and self.shape == "panel":
@@ -757,7 +1050,7 @@ class Notch(Gtk.ApplicationWindow):
         # During the X11 grab, clicks elsewhere arrive here with outside coordinates.
         x, y = event.x_root, event.y_root
         left, top = self.get_position()
-        inside = left <= x < left + self.size[0] and top <= y < top + self.size[1]
+        inside = left <= x < left + self.size[0] + 2 * self.shoulder and top <= y < top + self.size[1]
         if not self.wayland and self.shape == "panel" and not inside:
             self.close_panel()
             return True

@@ -50,6 +50,9 @@ END
     program=$HOME/.local/bin/fling-notch
     mkdir -p "$HOME/.local/bin" "$config/autostart"
     install -m755 "$here/desktop/fling-notch" "$program"
+    icons=${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/actions
+    mkdir -p "$icons"
+    cp "$here/gnome/icons/"*.svg "$icons"
     cat > "$config/autostart/fling-notch.desktop" <<END
 [Desktop Entry]
 Type=Application
