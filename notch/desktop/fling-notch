@@ -32,11 +32,12 @@ NOTCH_NAME = NAME + ".Notch"
 APP_ID = NAME + ".DesktopNotch"
 
 OPEN_WIDTH = 380
-LIST_HEIGHT = 280
+LIST_HEIGHT = 220
+NOTES_HEIGHT = 170
 PANEL_MARGIN = 18
 PILL_TEXT_CHARS = 28
 MORPH_MS = 260
-FILES_MS = 6000
+CARD_MS = 6000
 PICTURES = (".jpg", ".jpeg", ".png", ".webp", ".gif")
 
 # name: (label, floating, top, bottom, text, muted, soft, hover, line, spark, check)
@@ -72,6 +73,13 @@ button, entry {{ background: none; border: none; box-shadow: none; outline: none
 .card {{ padding: 10px 14px; border-radius: 14px; background: {soft}; }}
 .card:hover, .card:focus {{ background: {hover}; }}
 .small {{ font-size: 12.5px; }}
+.clear {{ padding: 5px; }}
+switch {{ min-width: 38px; min-height: 20px; border-radius: 99px; border: 2px solid transparent; box-shadow: none;
+  background: {hover}; font-size: 0; }}
+switch:checked {{ background: {spark}; }}
+switch:focus {{ border-color: {text}; outline: none; }}
+switch slider {{ min-width: 16px; min-height: 16px; margin: 0; border: none; border-radius: 99px; box-shadow: none; background: #ffffff; }}
+switch image {{ color: transparent; }}
 .swatch {{ min-width: 14px; min-height: 14px; padding: 0; border-radius: 99px; border: 2px solid {line}; }}
 .swatch:checked, .swatch:focus {{ border-color: {spark}; }}
 {swatches}
@@ -113,10 +121,8 @@ class Settings:
 class Service:
     """The link to the Fling program that runs in the background."""
 
-    def __init__(self, on_todos, on_files, on_stats):
-        self.on_todos = on_todos
-        self.on_files = on_files
-        self.on_stats = on_stats
+    def __init__(self, notch):
+        self.notch = notch
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
         # Owning this name tells Fling to leave file notifications to us.
         Gio.bus_own_name_on_connection(self.bus, NOTCH_NAME, Gio.BusNameOwnerFlags.NONE, None, None)
@@ -128,10 +134,12 @@ class Service:
     def _started(self):
         self.refresh()
         self._load_stats()
+        self._load_notes()
 
     def _stopped(self):
-        self.on_todos(None)
-        self.on_stats([])
+        self.notch.set_todos(None)
+        self.notch.set_stats([])
+        self.notch.set_notes(False, False, [])
 
     def _signal(self, _bus, _sender, _path, _interface, name, args):
         if name == "TodosChanged":
@@ -139,13 +147,26 @@ class Service:
         elif name == "StatsChanged":
             self._load_stats()
         elif name == "FilesReceived":
-            self.on_files(args.unpack()[0])
+            self.notch.show_files(args.unpack()[0])
+        elif name == "NotificationsChanged":
+            self._load_notes()
+        elif name == "NotificationArrived":
+            self.notch.show_note(*args.unpack())
 
     def refresh(self):
-        self._call("GetTodos", None, lambda result: self.on_todos(result[0]))
+        self._call("GetTodos", None, lambda result: self.notch.set_todos(result[0]))
 
     def _load_stats(self):
-        self._call("GetStats", None, lambda result: self.on_stats(result[0]))
+        self._call("GetStats", None, lambda result: self.notch.set_stats(result[0]))
+
+    def _load_notes(self):
+        self._call("GetNotifications", None, lambda result: self.notch.set_notes(*result))
+
+    def show_notifications(self, on):
+        self._call("ShowNotifications", GLib.Variant("(b)", (on,)), lambda _: None)
+
+    def clear_notifications(self, keys):
+        self._call("ClearNotifications", GLib.Variant("(as)", (keys,)), lambda _: None)
 
     def refresh_stats(self):
         """Asks for newer stats. They arrive later, if they changed."""
@@ -214,7 +235,7 @@ def rgba(text):
 
 
 class Notch(Gtk.ApplicationWindow):
-    """One shape that morphs between a pill, a file card and an open panel."""
+    """One shape that morphs between a pill, a card for something new and an open panel."""
 
     def __init__(self, app):
         super().__init__(application=app, title="Fling")
@@ -223,7 +244,7 @@ class Notch(Gtk.ApplicationWindow):
         self.files = []
         self.shape = "pill"
         self.size = None
-        self.morph_id = self.files_id = self.blur_id = 0
+        self.morph_id = self.card_id = self.blur_id = 0
         self.wayland = "Wayland" in type(Gdk.Display.get_default()).__name__
 
         self.set_decorated(False)
@@ -238,7 +259,8 @@ class Notch(Gtk.ApplicationWindow):
 
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=MORPH_MS)
         self.stack.set_homogeneous(False)
-        self.shapes = {"pill": self._build_pill(), "files": self._build_files(), "panel": self._build_panel()}
+        self.shapes = {"pill": self._build_pill(), "files": self._build_files(),
+                       "note": self._build_note_card(), "panel": self._build_panel()}
         for name, widget in self.shapes.items():
             self.stack.add_named(widget, name)
         # A layout may be smaller than its child, which the morph relies on.
@@ -257,7 +279,10 @@ class Notch(Gtk.ApplicationWindow):
         self._tick()
 
         self.stats.set_no_show_all(True)
-        self.service = Service(self.set_todos, self.show_files, self.set_stats)
+        self.notes.show_all()
+        self.notes.set_no_show_all(True)
+        self.notes.hide()
+        self.service = Service(self)
         self.show_all()
         self._refresh_list()
         self._morph(False)
@@ -291,6 +316,47 @@ class Notch(Gtk.ApplicationWindow):
             card.add(child)
         return card
 
+    def _build_note_card(self):
+        self.note_box = Gtk.Box(margin_start=20, margin_end=20, margin_top=12, margin_bottom=14,
+                                valign=Gtk.Align.START)
+        # GTK asks for the height that wrapped text needs at its narrowest. In a
+        # scrolled window it may be lower, and _target sets the right height.
+        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vscrollbar_policy=Gtk.PolicyType.EXTERNAL)
+        scroll.add(self.note_box)
+        card = Gtk.EventBox(visible_window=False, above_child=True)
+        card.add(scroll)
+        card.connect("button-release-event", lambda *_: self.open_panel())
+        return card
+
+    def _build_note_text(self, app, title, text, when=""):
+        """The app, who it is from, and the text of one notification."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
+        box.add(make_label(f"{app}  {when}".strip(), "muted", "small"))
+        if title:
+            box.add(make_label(title, "strong"))
+        if text:
+            box.add(make_label(text, wrap=True))
+        return box
+
+    def _build_notes(self):
+        self.notes = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        header = Gtk.Box(spacing=10)
+        self.clear = make_button(
+            Gtk.Label(label="Clear"), lambda: self.service.clear_notifications(self.note_keys), "action")
+        self.switch = Gtk.Switch(valign=Gtk.Align.CENTER)
+        self.switch.get_accessible().set_name("Phone notifications")
+        self.switch_id = self.switch.connect(
+            "notify::active", lambda *_: self.service.show_notifications(self.switch.get_active()))
+        header.pack_start(make_label("Phone notifications", "strong"), True, True, 0)
+        header.add(self.clear)
+        header.add(self.switch)
+        self.note_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.note_scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.note_scroll.add(self.note_list)
+        self.notes.add(header)
+        self.notes.add(self.note_scroll)
+        return self.notes
+
     def _build_panel(self):
         panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
                         margin_start=PANEL_MARGIN, margin_end=PANEL_MARGIN, margin_top=14, margin_bottom=18)
@@ -311,7 +377,7 @@ class Notch(Gtk.ApplicationWindow):
         self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.scroll.add(self.list)
         self.stats = Gtk.Box(spacing=8, homogeneous=True)
-        for child in (header, self.entry, self.message, self.scroll, self.stats):
+        for child in (header, self.entry, self.message, self.scroll, self._build_notes(), self.stats):
             panel.add(child)
         return panel
 
@@ -406,9 +472,13 @@ class Notch(Gtk.ApplicationWindow):
         if self.shape == "pill":
             return widget.get_preferred_width()[1], 32
         width = min(OPEN_WIDTH, self._monitor().width)
+        if self.shape == "note":
+            return width, self.note_box.get_preferred_height_for_width(width)[1]
         # GTK overestimates a scrolled list of wrapped text, so measure it here.
-        content = self.list.get_preferred_height_for_width(width - 2 * PANEL_MARGIN)[1]
-        self.scroll.set_size_request(-1, min(content, LIST_HEIGHT))
+        for scroll, content, limit in ((self.scroll, self.list, LIST_HEIGHT),
+                                       (self.note_scroll, self.note_list, NOTES_HEIGHT)):
+            height = content.get_preferred_height_for_width(width - 2 * PANEL_MARGIN)[1]
+            scroll.set_size_request(-1, min(height, limit))
         return width, widget.get_preferred_height_for_width(width)[1]
 
     def _morph(self, animate=True):
@@ -504,6 +574,44 @@ class Notch(Gtk.ApplicationWindow):
         self._refresh_list()
         self._morph()
 
+    def set_notes(self, set_up, on, notes):
+        """The section stays hidden until a phone has sent notifications once."""
+        self.notes.set_visible(set_up)
+        with self.switch.handler_block(self.switch_id):
+            self.switch.set_active(on)
+        self.note_keys = [key for key, *_ in notes]
+        for row in self.note_list.get_children():
+            row.destroy()
+        for key, app, title, text, sent in notes:
+            row = Gtk.Box(spacing=12, margin_top=6, margin_bottom=6)
+            when = GLib.DateTime.new_from_unix_local(sent // 1000).format("%H:%M")
+            row.pack_start(self._build_note_text(app, title, text, when), True, True, 0)
+            icon = Gtk.Image.new_from_icon_name("window-close-symbolic", Gtk.IconSize.MENU)
+            icon.set_pixel_size(12)
+            clear = make_button(icon, lambda k=key: self.service.clear_notifications([k]), "action", "clear")
+            clear.get_accessible().set_name(f"Clear {app}, {title}")
+            row.add(clear)
+            self.note_list.add(row)
+        self.note_list.show_all()
+        self.clear.set_visible(bool(notes))
+        self.note_scroll.set_visible(bool(notes))
+        # Read or cleared on the phone, or switched off: stop showing it.
+        if not notes and self.shape == "note":
+            self._show_pill()
+        if self.shape == "panel":
+            self._morph()
+
+    def show_note(self, app, title, text):
+        """Shows a notification that just arrived."""
+        if self.shape == "panel":
+            return
+        for child in self.note_box.get_children():
+            child.destroy()
+        self.note_box.pack_start(self._build_note_text(app, title, text), True, True, 0)
+        self.note_box.show_all()
+        self.shapes["note"].get_accessible().set_name(", ".join((app, title, text)))
+        self._show_card("note")
+
     def set_stats(self, cards):
         for card in self.stats.get_children():
             card.destroy()
@@ -550,35 +658,40 @@ class Notch(Gtk.ApplicationWindow):
                 self.preview.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(paths[0], 44, 44, True))
             except GLib.Error:
                 pass  # Not a picture after all; the icon stays.
-        if self.shape == "panel":
-            return
-        self.shape = "files"
-        self._morph()
-        self._stop_files_timer()
-        self.files_id = GLib.timeout_add(FILES_MS, self._hide_files)
+        if self.shape != "panel":
+            self._show_card("files")
 
-    def _hide_files(self):
+    def _show_card(self, shape):
+        """Shows a card for a few seconds."""
+        self.shape = shape
+        self._morph()
+        self._stop_card_timer()
+        self.card_id = GLib.timeout_add(CARD_MS, self._hide_card)
+
+    def _show_pill(self):
+        self._stop_card_timer()
+        self.shape = "pill"
+        self._morph()
+
+    def _hide_card(self):
         x, y = self.get_window().get_device_position(
             Gdk.Display.get_default().get_default_seat().get_pointer())[1:3]
         if 0 <= x < self.size[0] and 0 <= y < self.size[1] and not self.wayland:
             return GLib.SOURCE_CONTINUE
-        self.files_id = 0
-        self.shape = "pill"
-        self._morph()
+        self.card_id = 0
+        self._show_pill()
         return GLib.SOURCE_REMOVE
 
-    def _stop_files_timer(self):
-        if self.files_id:
-            GLib.source_remove(self.files_id)
-            self.files_id = 0
+    def _stop_card_timer(self):
+        if self.card_id:
+            GLib.source_remove(self.card_id)
+            self.card_id = 0
 
     def _open_files(self, folder):
         path = self.files[0]
         target = os.path.dirname(path) if folder or len(self.files) > 1 else path
         self._launch(GLib.filename_to_uri(target))
-        self._stop_files_timer()
-        self.shape = "pill"
-        self._morph()
+        self._show_pill()
 
     def _launch(self, uri):
         try:
@@ -589,7 +702,7 @@ class Notch(Gtk.ApplicationWindow):
     def open_panel(self):
         if self.shape == "panel":
             return
-        self._stop_files_timer()
+        self._stop_card_timer()
         self.shape = "panel"
         self._morph()
         self._keyboard(True)
