@@ -27,9 +27,13 @@ const busXML = `<node>
       <arg name="notifications" type="a(ssssx)" direction="out"/>
     </method>
     <method name="ShowNotifications"><arg name="on" type="b" direction="in"/></method>
+    <method name="GetMusic"><arg name="song" type="(ssssbbbbxx)" direction="out"/></method>
+    <method name="ControlMusic"><arg name="action" type="s" direction="in"/></method>
+    <method name="SeekMusic"><arg name="milliseconds" type="x" direction="in"/></method>
     <method name="ClearNotifications"><arg name="keys" type="as" direction="in"/></method>
     <signal name="TodosChanged"/>
     <signal name="StatsChanged"/>
+    <signal name="MusicChanged"/>
     <signal name="NotificationsChanged"/>
     <signal name="NotificationArrived">
       <arg name="app" type="s"/><arg name="title" type="s"/><arg name="text" type="s"/>
@@ -46,6 +50,7 @@ type busObject struct {
 	todos *todoStore
 	stats *statsBoard
 	inbox *inbox
+	music *jukebox
 }
 
 func (b busObject) GetTodos() ([]busTodo, *dbus.Error) {
@@ -84,6 +89,12 @@ func (b busObject) ClearNotifications(keys []string) *dbus.Error {
 	return nil
 }
 
+func (b busObject) GetMusic() (song, *dbus.Error) { return b.music.now(), nil }
+
+func (b busObject) ControlMusic(action string) *dbus.Error { return busError(b.music.control(action)) }
+
+func (b busObject) SeekMusic(position int64) *dbus.Error { return busError(b.music.seek(position)) }
+
 func busError(err error) *dbus.Error {
 	if err == nil {
 		return nil
@@ -93,7 +104,7 @@ func busError(err error) *dbus.Error {
 
 type bus struct{ conn *dbus.Conn }
 
-func connectBus(todos *todoStore, stats *statsBoard, inbox *inbox) (*bus, error) {
+func connectBus(todos *todoStore, stats *statsBoard, inbox *inbox, music *jukebox) (*bus, error) {
 	conn, err := dbus.ConnectSessionBus()
 	if err != nil {
 		return nil, err
@@ -101,11 +112,13 @@ func connectBus(todos *todoStore, stats *statsBoard, inbox *inbox) (*bus, error)
 	b := &bus{conn}
 	todos.changed = func() { conn.Emit(busPath, busName+".TodosChanged") }
 	stats.changed = func() { conn.Emit(busPath, busName+".StatsChanged") }
+	music.conn = conn
+	music.changed = func() { conn.Emit(busPath, busName+".MusicChanged") }
 	inbox.changed = func() { conn.Emit(busPath, busName+".NotificationsChanged") }
 	inbox.arrived = func(n phoneNote) {
 		conn.Emit(busPath, busName+".NotificationArrived", n.App, n.Title, n.Text)
 	}
-	if err := conn.Export(busObject{todos, stats, inbox}, busPath, busName); err != nil {
+	if err := conn.Export(busObject{todos, stats, inbox, music}, busPath, busName); err != nil {
 		return nil, err
 	}
 	if err := conn.Export(introspect.Introspectable(busXML), busPath, "org.freedesktop.DBus.Introspectable"); err != nil {

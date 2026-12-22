@@ -100,12 +100,14 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", inboxFile, err)
 	}
-	desktop, err := connectBus(todos, board, inbox)
+	music := newJukebox()
+	desktop, err := connectBus(todos, board, inbox, music)
 	if err != nil {
 		log.Printf("the notch is not available: %v", err)
 	} else {
-		// Only the notch shows stats, so without it nothing is fetched.
+		// Only the notch shows stats and music, so without it nothing is read.
 		go board.run()
+		go music.run()
 	}
 	n := &notifier{delay: 1500 * time.Millisecond, show: func(paths []string) {
 		if !desktop.showFiles(paths) {
