@@ -13,15 +13,20 @@ export default class FlingExtension extends Extension {
         this._notch = new Notch({
             onAdd: text => this._service.add(text),
             onDone: (id, done) => this._service.setDone(id, done),
+            onShowNotes: on => this._service.showNotifications(on),
+            onClearNotes: keys => this._service.clearNotifications(keys),
             onOpen: () => this._service.refreshStats(),
             onTheme: theme => this._settings.set_string('theme', theme),
         });
         this._themeId = this._settings.connect('changed::theme', () => this._applyTheme());
         this._applyTheme();
-        this._service = new Service(
-            todos => this._notch.setTodos(todos),
-            paths => this._notch.showFiles(paths),
-            cards => this._notch.setStats(cards));
+        this._service = new Service({
+            todos: todos => this._notch?.setTodos(todos),
+            files: paths => this._notch?.showFiles(paths),
+            stats: cards => this._notch?.setStats(cards),
+            notes: state => this._notch?.setNotes(state),
+            arrived: note => this._notch?.showNote(note),
+        });
         Main.wm.addKeybinding('open-notch', this._settings,
             Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
             Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,

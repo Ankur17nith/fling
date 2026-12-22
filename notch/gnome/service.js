@@ -11,7 +11,14 @@ const Proxy = Gio.DBusProxy.makeProxyWrapper(`<node>
     <method name="GetStats"><arg type="a(ssass)" direction="out"/></method>
     <method name="RefreshStats"/>
     <signal name="TodosChanged"/>
+    <method name="GetNotifications">
+      <arg type="b" direction="out"/><arg type="b" direction="out"/><arg type="a(ssssx)" direction="out"/>
+    </method>
+    <method name="ShowNotifications"><arg type="b" direction="in"/></method>
+    <method name="ClearNotifications"><arg type="as" direction="in"/></method>
     <signal name="StatsChanged"/>
+    <signal name="NotificationsChanged"/>
+    <signal name="NotificationArrived"><arg type="s"/><arg type="s"/><arg type="s"/></signal>
     <signal name="FilesReceived"><arg type="as"/></signal>
   </interface>
 </node>`);
@@ -19,13 +26,15 @@ const Proxy = Gio.DBusProxy.makeProxyWrapper(`<node>
 /** The link to the Fling program that runs in the background. */
 export class Service {
     /**
-     * @param {(todos: ?object[]) => void} onTodos gets null while Fling is not running
-     * @param {(paths: string[]) => void} onFiles gets files that just arrived
-     * @param {(cards: object[]) => void} onStats gets one card for each coding site
+     * @param {object} on what to call when something changes
+     * @param {(todos: ?object[]) => void} on.todos gets null while Fling is not running
+     * @param {(paths: string[]) => void} on.files gets files that just arrived
+     * @param {(cards: object[]) => void} on.stats gets one card for each coding site
+     * @param {(state: object) => void} on.notes gets the phone's notifications and the switch
+     * @param {(note: object) => void} on.arrived gets a notification that just arrived
      */
-    constructor(onTodos, onFiles, onStats) {
-        this._onTodos = onTodos;
-        this._onStats = onStats;
+    constructor(on) {
+        this._on = on;
         this._cancellable = new Gio.Cancellable();
         // Owning this name tells Fling to leave file notifications to us.
         this._nameId = Gio.bus_own_name(Gio.BusType.SESSION, `${NAME}.Notch`,
@@ -43,25 +52,31 @@ export class Service {
         this._signalIds = [
             this._proxy.connectSignal('TodosChanged', () => this._refresh()),
             this._proxy.connectSignal('StatsChanged', () => this._loadStats()),
-            this._proxy.connectSignal('FilesReceived', (_p, _s, [paths]) => onFiles(paths)),
+            this._proxy.connectSignal('FilesReceived', (_p, _s, [paths]) => on.files(paths)),
+            this._proxy.connectSignal('NotificationsChanged', () => this._loadNotes()),
+            this._proxy.connectSignal('NotificationArrived',
+                (_p, _s, [app, title, text]) => on.arrived({app, title, text})),
         ];
     }
 
     _start() {
         this._refresh();
-        if (this._proxy.g_name_owner)
+        if (this._proxy.g_name_owner) {
             this._loadStats();
+            this._loadNotes();
+        }
     }
 
     async _refresh() {
         if (!this._proxy.g_name_owner) {
-            this._onTodos(null);
-            this._onStats([]);
+            this._on.todos(null);
+            this._on.stats([]);
+            this._on.notes({setUp: false, on: false, notes: []});
             return;
         }
         try {
             const [rows] = await this._proxy.GetTodosAsync(this._cancellable);
-            this._onTodos(rows.map(([id, text, done]) => ({id, text, done})));
+            this._on.todos(rows.map(([id, text, done]) => ({id, text, done})));
         } catch (e) {
             this._report(e);
         }
@@ -70,21 +85,34 @@ export class Service {
     async _loadStats() {
         try {
             const [rows] = await this._proxy.GetStatsAsync(this._cancellable);
-            this._onStats(rows.map(([site, headline, lines, url]) => ({site, headline, lines, url})));
+            this._on.stats(rows.map(([site, headline, lines, url]) => ({site, headline, lines, url})));
+        } catch (e) {
+            this._report(e);
+        }
+    }
+
+    async _loadNotes() {
+        try {
+            const [setUp, on, rows] = await this._proxy.GetNotificationsAsync(this._cancellable);
+            const notes = rows.map(([key, app, title, text, time]) => ({key, app, title, text, time}));
+            this._on.notes({setUp, on, notes});
         } catch (e) {
             this._report(e);
         }
     }
 
     /** Asks for newer stats. They arrive later, if they changed. */
-    async refreshStats() {
-        if (!this._proxy.g_name_owner)
-            return;
-        try {
-            await this._proxy.RefreshStatsAsync(this._cancellable);
-        } catch (e) {
-            this._report(e);
-        }
+    refreshStats() {
+        if (this._proxy.g_name_owner)
+            this._send('RefreshStats');
+    }
+
+    showNotifications(on) {
+        this._send('ShowNotifications', on);
+    }
+
+    clearNotifications(keys) {
+        this._send('ClearNotifications', keys);
     }
 
     /** Resolves to whether the to-do was saved. */
@@ -98,9 +126,13 @@ export class Service {
         }
     }
 
-    async setDone(id, done) {
+    setDone(id, done) {
+        this._send('SetDone', id, done);
+    }
+
+    async _send(method, ...args) {
         try {
-            await this._proxy.SetDoneAsync(id, done, this._cancellable);
+            await this._proxy[`${method}Async`](...args, this._cancellable);
         } catch (e) {
             this._report(e);
         }
@@ -116,6 +148,5 @@ export class Service {
         this._proxy.disconnect(this._ownerId);
         this._signalIds.forEach(id => this._proxy.disconnectSignal(id));
         Gio.bus_unown_name(this._nameId);
-        this._onTodos = this._onStats = () => {};
     }
 }
