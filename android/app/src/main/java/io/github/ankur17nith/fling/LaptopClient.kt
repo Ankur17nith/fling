@@ -91,8 +91,15 @@ class LaptopClient(private val laptop: Laptop) {
     }
 
     /** Sends our to-do list and returns the laptop's merged one, both as JSON. */
-    fun swapTodos(host: String, json: String): String {
-        val c = open(host, "/v1/todos")
+    fun swapTodos(host: String, json: String): String = post(host, "/v1/todos", json)
+
+    /** Sends every notification that is on this phone now, as JSON. */
+    fun sendNotifications(host: String, json: String) {
+        post(host, "/v1/notifications", json)
+    }
+
+    private fun post(host: String, path: String, json: String): String {
+        val c = open(host, path)
         try {
             val body = json.encodeToByteArray()
             c.requestMethod = "POST"

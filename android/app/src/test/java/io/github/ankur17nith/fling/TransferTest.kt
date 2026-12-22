@@ -1,5 +1,6 @@
 package io.github.ankur17nith.fling
 
+import android.app.Notification
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -14,7 +15,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
 import java.io.IOException
@@ -101,6 +105,31 @@ class TransferTest {
         phone.sync(client)
         assertEquals(listOf("from tablet" to false, "from phone" to true), phone.today().map { it.text to it.done })
         assertFalse(phone.sync(LaptopClient(laptop.copy(fingerprint = "0".repeat(64)))))
+    }
+
+    @Test fun theLaptopTakesNotifications() {
+        val notes = listOf(PhoneNote("0|com.chat|1|null|10000", "Chat", "रिया", "Are you \"there\"?", 1))
+        LaptopClient(laptop).sendNotifications("127.0.0.1", PhoneNotifications.toJson("0123456789abcdef", notes))
+        assertTrue(File(home.root, ".config/fling/notifications.json").readText().contains("\"on\": true"))
+        assertThrows(NotSavedException::class.java) { LaptopClient(laptop).sendNotifications("127.0.0.1", "{}") }
+    }
+
+    @Test fun theServiceSendsOnlyWhileSwitchedOn() {
+        val app = RuntimeEnvironment.getApplication()
+        val state = File(home.root, ".config/fling/notifications.json")
+        Laptop.save(app, laptop)
+        val service = Robolectric.buildService(PhoneNotifications::class.java).create().get()
+        val message = Notification.Builder(app, "c").setContentTitle("Riya").setContentText("hi").build()
+        shadowOf(service).addActiveNotification("com.chat", 1, message)
+        fun wait() = shadowOf(service.thread.looper).idleFor(1, TimeUnit.SECONDS)
+
+        service.onListenerConnected()
+        wait()
+        assertFalse(state.exists())
+
+        PhoneNotifications.setOn(app, true)
+        wait()
+        assertTrue(state.exists())
     }
 
     @Test fun ignoresOtherLinks() {

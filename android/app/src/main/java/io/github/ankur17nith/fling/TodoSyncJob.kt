@@ -9,11 +9,12 @@ import android.content.Context
 import java.io.IOException
 import kotlin.concurrent.thread
 
-/** Syncs to-dos now and then, so both lists match before you look at them. */
+/** Syncs now and then, so both sides match before you look at them. */
 class TodoSyncJob : JobService() {
 
     override fun onStartJob(params: JobParameters): Boolean {
         val laptop = Laptop.load(this) ?: return false
+        PhoneNotifications.resend()
         thread {
             try {
                 // On mobile data alone the laptop cannot be near, so do not try.
