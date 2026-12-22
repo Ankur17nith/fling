@@ -21,6 +21,7 @@ import (
 type server struct {
 	cfg      *Config
 	received func(path string)
+	todos    *todoStore
 }
 
 func (s *server) handler() http.Handler {
@@ -29,6 +30,7 @@ func (s *server) handler() http.Handler {
 		reply(w, http.StatusOK, map[string]string{"name": s.cfg.Name})
 	}))
 	mux.HandleFunc("POST /v1/files", s.auth(s.upload))
+	mux.HandleFunc("POST /v1/todos", s.auth(s.syncTodos))
 	return mux
 }
 
@@ -63,6 +65,25 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 	log.Printf("received %s", path)
 	s.received(path)
 	reply(w, http.StatusCreated, map[string]string{"name": filepath.Base(path)})
+}
+
+type todoList struct {
+	Todos []Todo `json:"todos"`
+}
+
+// syncTodos takes the phone's list, merges it, and answers with the result.
+func (s *server) syncTodos(w http.ResponseWriter, r *http.Request) {
+	var in todoList
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20)).Decode(&in); err != nil {
+		reply(w, http.StatusBadRequest, map[string]string{"error": "not a to-do list"})
+		return
+	}
+	if err := s.todos.apply(in.Todos); err != nil {
+		log.Printf("could not save to-dos: %v", err)
+		reply(w, http.StatusInternalServerError, map[string]string{"error": "could not save the to-dos"})
+		return
+	}
+	reply(w, http.StatusOK, todoList{s.todos.all()})
 }
 
 // idleReader drops a transfer that stalls, without limiting how long a big

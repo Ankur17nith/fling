@@ -76,9 +76,25 @@ func run() error {
 	} else {
 		go answerDiscovery(udp, cfg)
 	}
-	n := &notifier{delay: 1500 * time.Millisecond, show: showNotification}
+	path, err := todosPath()
+	if err != nil {
+		return err
+	}
+	todos, err := openTodos(path)
+	if err != nil {
+		return fmt.Errorf("to-do list %s: %w", path, err)
+	}
+	desktop, err := connectBus(todos)
+	if err != nil {
+		log.Printf("the notch is not available: %v", err)
+	}
+	n := &notifier{delay: 1500 * time.Millisecond, show: func(paths []string) {
+		if !desktop.showFiles(paths) {
+			showNotification(paths)
+		}
+	}}
 	srv := &http.Server{
-		Handler:           (&server{cfg: cfg, received: n.add}).handler(),
+		Handler:           (&server{cfg: cfg, received: n.add, todos: todos}).handler(),
 		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12},
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
