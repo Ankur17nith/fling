@@ -69,6 +69,9 @@ button, entry {{ background: none; border: none; box-shadow: none; outline: none
 .dot {{ color: {spark}; }}
 .action {{ padding: 6px 12px; border-radius: 99px; background: {soft}; }}
 .action:hover, .action:focus {{ background: {hover}; }}
+.card {{ padding: 10px 14px; border-radius: 14px; background: {soft}; }}
+.card:hover, .card:focus {{ background: {hover}; }}
+.small {{ font-size: 12.5px; }}
 .swatch {{ min-width: 14px; min-height: 14px; padding: 0; border-radius: 99px; border: 2px solid {line}; }}
 .swatch:checked, .swatch:focus {{ border-color: {spark}; }}
 {swatches}
@@ -110,25 +113,43 @@ class Settings:
 class Service:
     """The link to the Fling program that runs in the background."""
 
-    def __init__(self, on_todos, on_files):
+    def __init__(self, on_todos, on_files, on_stats):
         self.on_todos = on_todos
         self.on_files = on_files
+        self.on_stats = on_stats
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
         # Owning this name tells Fling to leave file notifications to us.
         Gio.bus_own_name_on_connection(self.bus, NOTCH_NAME, Gio.BusNameOwnerFlags.NONE, None, None)
         self.bus.signal_subscribe(NAME, NAME, None, PATH, None, Gio.DBusSignalFlags.NONE, self._signal)
         Gio.bus_watch_name_on_connection(
             self.bus, NAME, Gio.BusNameWatcherFlags.NONE,
-            lambda *_: self.refresh(), lambda *_: self.on_todos(None))
+            lambda *_: self._started(), lambda *_: self._stopped())
+
+    def _started(self):
+        self.refresh()
+        self._load_stats()
+
+    def _stopped(self):
+        self.on_todos(None)
+        self.on_stats([])
 
     def _signal(self, _bus, _sender, _path, _interface, name, args):
         if name == "TodosChanged":
             self.refresh()
+        elif name == "StatsChanged":
+            self._load_stats()
         elif name == "FilesReceived":
             self.on_files(args.unpack()[0])
 
     def refresh(self):
         self._call("GetTodos", None, lambda result: self.on_todos(result[0]))
+
+    def _load_stats(self):
+        self._call("GetStats", None, lambda result: self.on_stats(result[0]))
+
+    def refresh_stats(self):
+        """Asks for newer stats. They arrive later, if they changed."""
+        self._call("RefreshStats", None, lambda _: None)
 
     def add(self, text, on_saved):
         self._call("AddTodo", GLib.Variant("(s)", (text,)), lambda _: on_saved())
@@ -235,7 +256,8 @@ class Notch(Gtk.ApplicationWindow):
         self.set_theme(self.settings.theme, save=False)
         self._tick()
 
-        self.service = Service(self.set_todos, self.show_files)
+        self.stats.set_no_show_all(True)
+        self.service = Service(self.set_todos, self.show_files, self.set_stats)
         self.show_all()
         self._refresh_list()
         self._morph(False)
@@ -288,7 +310,8 @@ class Notch(Gtk.ApplicationWindow):
         self.list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.scroll.add(self.list)
-        for child in (header, self.entry, self.message, self.scroll):
+        self.stats = Gtk.Box(spacing=8, homogeneous=True)
+        for child in (header, self.entry, self.message, self.scroll, self.stats):
             panel.add(child)
         return panel
 
@@ -306,6 +329,23 @@ class Notch(Gtk.ApplicationWindow):
         row = make_button(box, lambda: self.service.set_done(todo, not done), "row", *(["done"] if done else []))
         row.get_accessible().set_name(("Done: " if done else "To do: ") + text)
         return row
+
+    def _build_card(self, site, headline, lines, url):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.add(make_label(site, "muted", "small"))
+        box.add(make_label(headline, "strong"))
+        for line in lines:
+            box.add(make_label(line, "muted", "small"))
+
+        def visit():
+            self.close_panel()
+            self._launch(url)
+
+        card = make_button(box, visit, "card")
+        card.set_valign(Gtk.Align.FILL)
+        card.get_accessible().set_name(", ".join([site, headline, *lines]))
+        card.show_all()
+        return card
 
     # Placing and drawing
 
@@ -464,6 +504,15 @@ class Notch(Gtk.ApplicationWindow):
         self._refresh_list()
         self._morph()
 
+    def set_stats(self, cards):
+        for card in self.stats.get_children():
+            card.destroy()
+        for card in cards:
+            self.stats.add(self._build_card(*card))
+        self.stats.set_visible(bool(cards))
+        if self.shape == "panel":
+            self._morph()
+
     def _refresh_list(self):
         todos = self.todos or []
         following = next((text for _, text, done in todos if not done), None)
@@ -526,13 +575,16 @@ class Notch(Gtk.ApplicationWindow):
     def _open_files(self, folder):
         path = self.files[0]
         target = os.path.dirname(path) if folder or len(self.files) > 1 else path
-        try:
-            Gio.AppInfo.launch_default_for_uri(GLib.filename_to_uri(target), None)
-        except GLib.Error as e:
-            print(f"fling-notch: could not open {target}: {e.message}", file=sys.stderr)
+        self._launch(GLib.filename_to_uri(target))
         self._stop_files_timer()
         self.shape = "pill"
         self._morph()
+
+    def _launch(self, uri):
+        try:
+            Gio.AppInfo.launch_default_for_uri(uri, None)
+        except GLib.Error as e:
+            print(f"fling-notch: could not open {uri}: {e.message}", file=sys.stderr)
 
     def open_panel(self):
         if self.shape == "panel":
@@ -541,6 +593,7 @@ class Notch(Gtk.ApplicationWindow):
         self.shape = "panel"
         self._morph()
         self._keyboard(True)
+        self.service.refresh_stats()
         if self.entry.get_visible():
             self.entry.grab_focus()
 
