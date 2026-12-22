@@ -4,15 +4,19 @@ import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
+import {PACKAGE_VERSION} from 'resource:///org/gnome/shell/misc/config.js';
+
 const BLUR = 30;
-const RADIUS = 24;
+const RADIUS = 28;
 
 const DECLARATIONS = `
 uniform vec2 size;
 uniform float radius;
 `;
 const CODE = `
-vec2 corner = abs(cogl_tex_coord_in[0].xy * size - size * 0.5) - size * 0.5 + radius;
+vec2 place = cogl_tex_coord_in[0].xy * size;
+// Only the bottom corners are round; the top hangs from the screen edge.
+vec2 corner = vec2(abs(place.x - size.x * 0.5) - size.x * 0.5, place.y - size.y) + radius;
 float edge = length(max(corner, 0.0)) - radius;
 cogl_color_out *= 1.0 - smoothstep(-0.5, 0.5, edge);
 `;
@@ -60,6 +64,10 @@ export class Backdrop {
         const blurred = new St.Widget({clip_to_allocation: true, x_expand: true, y_expand: true});
         this._blur = new Shell.BlurEffect({mode: Shell.BlurMode.ACTOR, radius: BLUR * scale});
         blurred.add_effect(this._blur);
+        // Before GNOME 49, copies of something without a size stay empty.
+        this._sized = parseInt(PACKAGE_VERSION) < 49;
+        if (this._sized)
+            global.window_group.set_size(global.stage.width, global.stage.height);
         this._clone = new Clutter.Clone({source: global.window_group});
         blurred.add_child(this._clone);
         this._actor.add_child(blurred);
@@ -86,5 +94,7 @@ export class Backdrop {
     destroy() {
         this._shell.disconnect(this._id);
         this._actor.destroy();
+        if (this._sized)
+            global.window_group.set_size(-1, -1);
     }
 }
