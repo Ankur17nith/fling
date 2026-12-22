@@ -1,0 +1,37 @@
+<resources>
+    <string name="app_name">Fling</string>
+    <string name="share_label">Send to laptop</string>
+    <string name="hint">Hold 4 seconds to send. Tap to select.</string>
+    <string name="pair">Pair laptop</string>
+    <string name="pair_short">Pair</string>
+    <string name="pair_intro">Run “fling pair” on your laptop, then scan the code it shows.</string>
+    <string name="scan">Scan code</string>
+    <string name="paste">Paste link</string>
+    <string name="paste_empty">Copy the link from your laptop first.</string>
+    <string name="cancel">Cancel</string>
+    <string name="pair_ask">Pair with “%s”? Files you send will go to this laptop. Only continue if this is your own code.</string>
+    <string name="pair_bad">That is not a Fling code.</string>
+    <string name="paired">Paired with %s</string>
+    <string name="not_paired">No laptop yet</string>
+    <string name="files">Files</string>
+    <string name="send">Send</string>
+    <string name="allow">Allow photos</string>
+    <string name="need_photos">Fling needs access to your photos to show them here. Nothing is sent until you hold.</string>
+    <string name="no_photos">No photos or videos to show.</string>
+    <string name="more_photos">Choose more photos</string>
+    <string name="video">Video</string>
+    <string name="photo">Photo</string>
+    <string name="channel">Transfers</string>
+    <string name="sending">Sending to %s</string>
+    <string name="progress">%1$d of %2$d</string>
+    <string name="failed">Sending failed</string>
+    <string name="cannot_reach">Cannot reach %s. Connect both devices to the same Wi-Fi or hotspot.</string>
+    <string name="rejected">Your laptop no longer recognises this phone. Pair again.</string>
+    <string name="not_saved">Your laptop could not save the file. Check its free space.</string>
+    <string name="interrupted">The connection dropped. Please send it again.</string>
+    <string name="unreadable">The file could not be read.</string>
+    <plurals name="selected"><item quantity="one">%d selected</item><item quantity="other">%d selected</item></plurals>
+    <plurals name="queued"><item quantity="one">Sending %d file</item><item quantity="other">Sending %d files</item></plurals>
+    <plurals name="sent"><item quantity="one">Sent %1$d file to %2$s</item><item quantity="other">Sent %1$d files to %2$s</item></plurals>
+    <plurals name="some_failed"><item quantity="one">%d file was not sent</item><item quantity="other">%d files were not sent</item></plurals>
+</resources>
