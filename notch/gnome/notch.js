@@ -11,10 +11,13 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Backdrop} from './backdrop.js';
 
 const OPEN_WIDTH = 380;
-const LIST_HEIGHT = 280;
+const LIST_HEIGHT = 220;
+const NOTES_HEIGHT = 170;
 const PILL_TEXT_WIDTH = 220;
 const MORPH_MS = 320;
-const FILES_MS = 6000;
+// How far the knob of the switch moves from the middle.
+const KNOB_TRAVEL = 9;
+const CARD_MS = 6000;
 const THEMES = {
     // Floating themes keep a gap to the screen edge; the others hang from it.
     glass: {name: 'Glass', floating: true, blur: 0.62},
@@ -51,16 +54,19 @@ function wrappingLabel(text, style_class) {
 }
 
 /**
- * The notch has three shapes: a pill with the clock and the next to-do, a card
- * for files that just arrived, and an open panel with the whole list. One
- * black shape morphs between them.
+ * The notch has these shapes: a pill with the clock and the next to-do, a card
+ * for files or a notification that just arrived, and an open panel with
+ * everything. One shape morphs between them.
  */
 export class Notch {
-    constructor({onAdd, onDone, onOpen, onTheme}) {
+    constructor({onAdd, onDone, onOpen, onTheme, onShowNotes, onClearNotes}) {
         this._onAdd = onAdd;
         this._onDone = onDone;
         this._onOpen = onOpen;
         this._onTheme = onTheme;
+        this._onShowNotes = onShowNotes;
+        this._onClearNotes = onClearNotes;
+        this._banners = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
         this._theme = 'ink';
         this._todos = null;
         this._files = [];
@@ -76,6 +82,7 @@ export class Notch {
         this._shell.add_child(this._skin);
         this._buildPill();
         this._buildFiles();
+        this._buildNote();
         this._buildPanel();
 
         // The clock moves into the notch. The original keeps its place, so the
@@ -124,6 +131,24 @@ export class Notch {
         this._shell.add_child(this._filesCard);
     }
 
+    _buildNote() {
+        this._noteCard = new St.Button({style_class: 'fling-note-card', x_align: Clutter.ActorAlign.FILL});
+        this._noteCard.connect('clicked', () => this.open());
+        this._shell.add_child(this._noteCard);
+    }
+
+    /** The app, who it is from, and the text of one notification. */
+    _noteText({app, title, text, time}) {
+        const box = column({x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        const when = time ? `${app}  ${GLib.DateTime.new_from_unix_local(time / 1000).format('%H:%M')}` : app;
+        box.add_child(label(when, 'fling-muted fling-small'));
+        if (title)
+            box.add_child(label(title, 'fling-time'));
+        if (text)
+            box.add_child(wrappingLabel(text, 'fling-text'));
+        return box;
+    }
+
     _buildPanel() {
         this._panel = column({style_class: 'fling-panel'});
         const header = new St.BoxLayout();
@@ -153,20 +178,45 @@ export class Notch {
         this._entry.clutter_text.set_max_length(500);
         this._entry.clutter_text.connect('activate', () => this._submit());
         this._list = column({style_class: 'fling-list', x_expand: true});
-        this._scroll = new St.ScrollView({
+        this._scroll = this._scrolled(this._list, LIST_HEIGHT);
+        this._message = wrappingLabel('', 'fling-muted');
+        this._stats = new St.BoxLayout({style_class: 'fling-stats', x_expand: true, visible: false});
+        this._stats.layout_manager.homogeneous = true;
+        for (const child of [header, this._entry, this._message, this._scroll, this._buildNotes(), this._stats])
+            this._panel.add_child(child);
+        this._shell.add_child(this._panel);
+    }
+
+    _scrolled(child, height) {
+        const scroll = new St.ScrollView({
             hscrollbar_policy: St.PolicyType.NEVER,
             vscrollbar_policy: St.PolicyType.AUTOMATIC,
             overlay_scrollbars: true,
             x_expand: true,
-            style: `max-height: ${LIST_HEIGHT}px;`,
+            style: `max-height: ${height}px;`,
         });
-        this._scroll.set_child(this._list);
-        this._message = wrappingLabel('', 'fling-muted');
-        this._stats = new St.BoxLayout({style_class: 'fling-stats', x_expand: true, visible: false});
-        this._stats.layout_manager.homogeneous = true;
-        for (const child of [header, this._entry, this._message, this._scroll, this._stats])
-            this._panel.add_child(child);
-        this._shell.add_child(this._panel);
+        scroll.set_child(child);
+        return scroll;
+    }
+
+    _buildNotes() {
+        this._notes = column({style_class: 'fling-notes', x_expand: true, visible: false});
+        const header = new St.BoxLayout({style_class: 'fling-notes-header'});
+        header.add_child(label('Phone notifications', 'fling-time', {x_expand: true}));
+        this._clear = this._textButton('Clear', () => this._onClearNotes(this._noteKeys));
+        const knob = new St.Widget({style_class: 'fling-knob'});
+        this._switch = new St.Button({
+            style_class: 'fling-switch', can_focus: true, toggle_mode: true, child: knob,
+            accessible_name: 'Phone notifications', y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._switch.connect('clicked', () => this._onShowNotes(this._switch.checked));
+        header.add_child(this._clear);
+        header.add_child(this._switch);
+        this._noteList = column({style_class: 'fling-list', x_expand: true});
+        this._noteScroll = this._scrolled(this._noteList, NOTES_HEIGHT);
+        this._notes.add_child(header);
+        this._notes.add_child(this._noteScroll);
+        return this._notes;
     }
 
     _textButton(text, action) {
@@ -196,6 +246,46 @@ export class Notch {
         this._updatePill();
         this._updateList();
         this._morph(this._shape, true);
+    }
+
+    /** The section stays hidden until a phone has sent notifications once. */
+    setNotes({setUp, on, notes}) {
+        this._notes.visible = setUp;
+        this._switch.checked = on;
+        this._switch.child.ease({
+            translation_x: (on ? KNOB_TRAVEL : -KNOB_TRAVEL) * this._scale,
+            duration: 150, mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+        });
+        this._noteKeys = notes.map(note => note.key);
+        this._noteList.destroy_all_children();
+        for (const note of notes) {
+            const row = new St.BoxLayout({style_class: 'fling-note', x_expand: true});
+            row.add_child(this._noteText(note));
+            const clear = new St.Button({
+                style_class: 'fling-button fling-clear', can_focus: true, y_align: Clutter.ActorAlign.CENTER,
+                child: new St.Icon({icon_name: 'window-close-symbolic', icon_size: 12}),
+                accessible_name: `Clear ${note.app}, ${note.title}`,
+            });
+            clear.connect('clicked', () => this._onClearNotes([note.key]));
+            row.add_child(clear);
+            this._noteList.add_child(row);
+        }
+        this._clear.visible = this._noteScroll.visible = notes.length > 0;
+        // Read or cleared on the phone, or switched off: stop showing it.
+        if (!notes.length && this._shape === this._noteCard)
+            this._showPill();
+        if (this._shape === this._panel)
+            this._morph(this._panel, true);
+    }
+
+    /** Shows a notification that just arrived, unless Do Not Disturb is on. */
+    showNote(note) {
+        if (this._shape === this._panel || !this._banners.get_boolean('show-banners'))
+            return;
+        this._noteCard.child?.destroy();
+        this._noteCard.set_child(this._noteText(note));
+        this._noteCard.accessible_name = [note.app, note.title, note.text].join(', ');
+        this._showCard(this._noteCard);
     }
 
     /** @param {object[]} cards one for each coding site, ready to display */
@@ -294,11 +384,20 @@ export class Notch {
         this._preview.gicon = PICTURE.test(paths[0])
             ? new Gio.FileIcon({file})
             : new Gio.ThemedIcon({name: 'folder-download-symbolic'});
-        if (this._shape === this._panel)
-            return;
-        this._morph(this._filesCard, true);
+        if (this._shape !== this._panel)
+            this._showCard(this._filesCard);
+    }
+
+    _showPill() {
         this._clearTimer();
-        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FILES_MS, () => {
+        this._morph(this._pill, true);
+    }
+
+    /** Shows a card for a few seconds. */
+    _showCard(card) {
+        this._morph(card, true);
+        this._clearTimer();
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, CARD_MS, () => {
             // Wait while the pointer is on it.
             if (this._pointerInside())
                 return GLib.SOURCE_CONTINUE;
@@ -318,8 +417,7 @@ export class Notch {
         const file = Gio.File.new_for_path(this._files[0]);
         const target = folder || this._files.length > 1 ? file.get_parent() : file;
         this._launch(target.get_uri(), 'Fling could not open the file');
-        this._clearTimer();
-        this._morph(this._pill, true);
+        this._showPill();
     }
 
     _launch(uri, failure) {
@@ -370,7 +468,7 @@ export class Notch {
             return;
         const changed = shape !== this._shape;
         this._shape = shape;
-        for (const child of [this._pill, this._filesCard, this._panel]) {
+        for (const child of [this._pill, this._filesCard, this._noteCard, this._panel]) {
             child.visible = child === shape;
             child.reactive = child === shape;
         }
