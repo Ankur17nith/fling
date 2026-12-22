@@ -59,7 +59,7 @@ func TestStatsCards(t *testing.T) {
 	}
 
 	// A new username is loaded at once, however fresh the last refresh is.
-	if err := saveStatsUsers(path, map[string]string{"leetcode": "ankur", "codeforces": "ankur"}); err != nil {
+	if err := saveJSON(path, map[string]string{"leetcode": "ankur", "codeforces": "ankur"}); err != nil {
 		t.Fatal(err)
 	}
 	b.refresh(now)

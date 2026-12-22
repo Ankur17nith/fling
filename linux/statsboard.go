@@ -46,21 +46,6 @@ func loadStatsUsers(path string) (map[string]string, error) {
 	return users, nil
 }
 
-func saveStatsUsers(path string, users map[string]string) error {
-	data, err := json.MarshalIndent(users, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
-}
-
 // statsBoard keeps the newest stats for the notch.
 type statsBoard struct {
 	path    string
@@ -189,7 +174,7 @@ func stats(args []string) error {
 	}
 	if args[1] == "--off" {
 		delete(users, site.key)
-		if err := saveStatsUsers(path, users); err != nil {
+		if err := saveJSON(path, users); err != nil {
 			return err
 		}
 		fmt.Printf("%s is off.\n", site.name)
@@ -204,7 +189,7 @@ func stats(args []string) error {
 		return fmt.Errorf("%s has no user called %s", site.name, args[1])
 	}
 	users[site.key] = args[1]
-	if saveErr := saveStatsUsers(path, users); saveErr != nil {
+	if saveErr := saveJSON(path, users); saveErr != nil {
 		return saveErr
 	}
 	refreshRunningFling()
