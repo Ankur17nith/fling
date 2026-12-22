@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.fling" path="/org/gnome/shell/extensions/fling/">
+    <key name="open-notch" type="as">
+      <default>['&lt;Super&gt;t']</default>
+      <summary>Open the notch, ready to type a to-do</summary>
+    </key>
+    <key name="theme" type="s">
+      <choices>
+        <choice value="glass"/><choice value="frost"/><choice value="ink"/><choice value="paper"/><choice value="dusk"/>
+      </choices>
+      <default>'glass'</default>
+      <summary>How the notch looks</summary>
+    </key>
+  </schema>
+</schemalist>

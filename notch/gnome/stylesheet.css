@@ -1,0 +1,108 @@
+/* Shapes are shared; each theme below only sets colours and corners. */
+.fling-pill { padding: 0 16px; border-radius: 99px; }
+.fling-time { font-weight: 700; }
+.fling-dot { width: 6px; height: 6px; border-radius: 3px; margin: 0 9px; }
+
+.fling-files { padding: 14px 18px; spacing: 12px; }
+.fling-preview { border-radius: 10px; }
+.fling-title { font-weight: 700; font-size: 11.5pt; }
+
+.fling-panel { padding: 12px 18px 18px; spacing: 12px; }
+.fling-button { padding: 6px 12px; border-radius: 99px; }
+.fling-swatch { width: 14px; height: 14px; border-radius: 99px; border: 2px solid transparent; margin-right: 8px; }
+.fling-swatch-glass { background-gradient-direction: vertical; background-gradient-start: #b9c6d6; background-gradient-end: #5d6b7c; }
+.fling-swatch-frost { background-gradient-direction: vertical; background-gradient-start: #ffffff; background-gradient-end: #a9d3f5; }
+.fling-swatch-ink { background-color: #000000; }
+.fling-swatch-paper { background-color: #ffffff; }
+.fling-swatch-dusk { background-color: #7b3fa0; }
+.fling-entry { padding: 10px 14px; border-radius: 14px; box-shadow: none; }
+.fling-entry:focus { box-shadow: none; }
+
+.fling-list { spacing: 2px; }
+.fling-row { padding: 8px 10px; border-radius: 12px; text-align: left; }
+.fling-ring { width: 16px; height: 16px; border-radius: 10px; margin-right: 12px; }
+
+.fling-glass .fling-skin { background-color: rgba(255, 255, 255, 0.26); border-radius: 99px; }
+.fling-glass.fling-open .fling-skin { background-color: rgba(28, 28, 30, 0.42); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 24px; }
+.fling-glass { color: #ffffff; }
+.fling-glass .fling-muted, .fling-glass .fling-next, .fling-glass .fling-done .fling-text { color: rgba(255, 255, 255, 0.72); }
+.fling-glass .fling-pill:focus, .fling-glass .fling-row:hover, .fling-glass .fling-row:focus { background-color: rgba(255, 255, 255, 0.13); }
+.fling-glass .fling-button { color: #ffffff; background-color: rgba(255, 255, 255, 0.13); }
+.fling-glass .fling-button:hover, .fling-glass .fling-button:focus { background-color: rgba(255, 255, 255, 0.24); }
+.fling-glass .fling-swatch { border-color: rgba(255, 255, 255, 0.4); }
+.fling-glass .fling-swatch:selected, .fling-glass .fling-swatch:focus { border-color: #ff5a36; }
+.fling-glass .fling-entry { color: #ffffff; caret-color: #ff5a36; background-color: rgba(255, 255, 255, 0.13); border: 2px solid transparent; }
+.fling-glass .fling-entry StLabel.hint-text { color: rgba(255, 255, 255, 0.72); }
+.fling-glass .fling-entry:focus { border-color: rgba(255, 255, 255, 0.4); }
+.fling-glass .fling-dot { background-color: #ff5a36; }
+.fling-glass .fling-ring { border: 2px solid rgba(255, 255, 255, 0.72); color: #1c1c1e; }
+.fling-glass .fling-row:hover .fling-ring { border-color: #ff5a36; }
+.fling-glass .fling-done .fling-ring { background-color: #ffffff; border-color: #ffffff; }
+
+.fling-frost .fling-skin { background-color: rgba(255, 255, 255, 0.55); border: 1px solid rgba(255, 255, 255, 0.7); border-radius: 99px; }
+.fling-frost.fling-open .fling-skin { background-gradient-direction: vertical; background-gradient-start: rgba(255, 255, 255, 0.68); background-gradient-end: rgba(255, 255, 255, 0.46); border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 24px; }
+.fling-frost { color: #0d1117; }
+.fling-frost .fling-muted, .fling-frost .fling-next, .fling-frost .fling-done .fling-text { color: rgba(13, 17, 23, 0.74); }
+.fling-frost .fling-pill:focus, .fling-frost .fling-row:hover, .fling-frost .fling-row:focus { background-color: rgba(255, 255, 255, 0.40); }
+.fling-frost .fling-button { color: #0d1117; background-color: rgba(255, 255, 255, 0.40); }
+.fling-frost .fling-button:hover, .fling-frost .fling-button:focus { background-color: rgba(255, 255, 255, 0.65); }
+.fling-frost .fling-swatch { border-color: rgba(13, 17, 23, 0.28); }
+.fling-frost .fling-swatch:selected, .fling-frost .fling-swatch:focus { border-color: #e0401c; }
+.fling-frost .fling-entry { color: #0d1117; caret-color: #e0401c; background-color: rgba(255, 255, 255, 0.40); border: 2px solid transparent; }
+.fling-frost .fling-entry StLabel.hint-text { color: rgba(13, 17, 23, 0.74); }
+.fling-frost .fling-entry:focus { border-color: rgba(13, 17, 23, 0.28); }
+.fling-frost .fling-dot { background-color: #e0401c; }
+.fling-frost .fling-ring { border: 2px solid rgba(13, 17, 23, 0.74); color: #ffffff; }
+.fling-frost .fling-row:hover .fling-ring { border-color: #e0401c; }
+.fling-frost .fling-done .fling-ring { background-color: #0d1117; border-color: #0d1117; }
+
+.fling-ink .fling-skin { background-color: #000000; border-radius: 0 0 16px 16px; }
+.fling-ink.fling-open .fling-skin { background-color: #000000; border-radius: 0 0 26px 26px; }
+.fling-ink { color: #f5f5f5; }
+.fling-ink .fling-muted, .fling-ink .fling-next, .fling-ink .fling-done .fling-text { color: #9a9a9a; }
+.fling-ink .fling-pill:focus, .fling-ink .fling-row:hover, .fling-ink .fling-row:focus { background-color: #1f1f1f; }
+.fling-ink .fling-button { color: #f5f5f5; background-color: #1f1f1f; }
+.fling-ink .fling-button:hover, .fling-ink .fling-button:focus { background-color: #363636; }
+.fling-ink .fling-swatch { border-color: #5a5a5a; }
+.fling-ink .fling-swatch:selected, .fling-ink .fling-swatch:focus { border-color: #ff5a36; }
+.fling-ink .fling-entry { color: #f5f5f5; caret-color: #ff5a36; background-color: #1f1f1f; border: 2px solid transparent; }
+.fling-ink .fling-entry StLabel.hint-text { color: #9a9a9a; }
+.fling-ink .fling-entry:focus { border-color: #5a5a5a; }
+.fling-ink .fling-dot { background-color: #ff5a36; }
+.fling-ink .fling-ring { border: 2px solid #9a9a9a; color: #000000; }
+.fling-ink .fling-row:hover .fling-ring { border-color: #ff5a36; }
+.fling-ink .fling-done .fling-ring { background-color: #f5f5f5; border-color: #f5f5f5; }
+
+.fling-paper .fling-skin { background-color: #ffffff; border-radius: 99px; }
+.fling-paper.fling-open .fling-skin { background-color: #ffffff; border-radius: 24px; }
+.fling-paper { color: #111111; }
+.fling-paper .fling-muted, .fling-paper .fling-next, .fling-paper .fling-done .fling-text { color: #6b6b6b; }
+.fling-paper .fling-pill:focus, .fling-paper .fling-row:hover, .fling-paper .fling-row:focus { background-color: #f0f0f0; }
+.fling-paper .fling-button { color: #111111; background-color: #f0f0f0; }
+.fling-paper .fling-button:hover, .fling-paper .fling-button:focus { background-color: #e0e0e0; }
+.fling-paper .fling-swatch { border-color: #b5b5b5; }
+.fling-paper .fling-swatch:selected, .fling-paper .fling-swatch:focus { border-color: #ff5a36; }
+.fling-paper .fling-entry { color: #111111; caret-color: #ff5a36; background-color: #f0f0f0; border: 2px solid transparent; }
+.fling-paper .fling-entry StLabel.hint-text { color: #6b6b6b; }
+.fling-paper .fling-entry:focus { border-color: #b5b5b5; }
+.fling-paper .fling-dot { background-color: #ff5a36; }
+.fling-paper .fling-ring { border: 2px solid #6b6b6b; color: #ffffff; }
+.fling-paper .fling-row:hover .fling-ring { border-color: #ff5a36; }
+.fling-paper .fling-done .fling-ring { background-color: #111111; border-color: #111111; }
+
+.fling-dusk .fling-skin { background-color: #24122f; border-radius: 0 0 16px 16px; }
+.fling-dusk.fling-open .fling-skin { background-gradient-direction: vertical; background-gradient-start: #24122f; background-gradient-end: #431c4d; border-radius: 0 0 26px 26px; }
+.fling-dusk { color: #fbeffa; }
+.fling-dusk .fling-muted, .fling-dusk .fling-next, .fling-dusk .fling-done .fling-text { color: #c9a9cf; }
+.fling-dusk .fling-pill:focus, .fling-dusk .fling-row:hover, .fling-dusk .fling-row:focus { background-color: rgba(255, 255, 255, 0.10); }
+.fling-dusk .fling-button { color: #fbeffa; background-color: rgba(255, 255, 255, 0.10); }
+.fling-dusk .fling-button:hover, .fling-dusk .fling-button:focus { background-color: rgba(255, 255, 255, 0.20); }
+.fling-dusk .fling-swatch { border-color: rgba(255, 255, 255, 0.35); }
+.fling-dusk .fling-swatch:selected, .fling-dusk .fling-swatch:focus { border-color: #ff7a59; }
+.fling-dusk .fling-entry { color: #fbeffa; caret-color: #ff7a59; background-color: rgba(255, 255, 255, 0.10); border: 2px solid transparent; }
+.fling-dusk .fling-entry StLabel.hint-text { color: #c9a9cf; }
+.fling-dusk .fling-entry:focus { border-color: rgba(255, 255, 255, 0.35); }
+.fling-dusk .fling-dot { background-color: #ff7a59; }
+.fling-dusk .fling-ring { border: 2px solid #c9a9cf; color: #24122f; }
+.fling-dusk .fling-row:hover .fling-ring { border-color: #ff7a59; }
+.fling-dusk .fling-done .fling-ring { background-color: #fbeffa; border-color: #fbeffa; }
