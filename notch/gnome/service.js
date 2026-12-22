@@ -16,7 +16,11 @@ const Proxy = Gio.DBusProxy.makeProxyWrapper(`<node>
     </method>
     <method name="ShowNotifications"><arg type="b" direction="in"/></method>
     <method name="ClearNotifications"><arg type="as" direction="in"/></method>
+    <method name="GetMusic"><arg type="(ssssbbbbxx)" direction="out"/></method>
+    <method name="ControlMusic"><arg type="s" direction="in"/></method>
+    <method name="SeekMusic"><arg type="x" direction="in"/></method>
     <signal name="StatsChanged"/>
+    <signal name="MusicChanged"/>
     <signal name="NotificationsChanged"/>
     <signal name="NotificationArrived"><arg type="s"/><arg type="s"/><arg type="s"/></signal>
     <signal name="FilesReceived"><arg type="as"/></signal>
@@ -31,6 +35,7 @@ export class Service {
      * @param {(paths: string[]) => void} on.files gets files that just arrived
      * @param {(cards: object[]) => void} on.stats gets one card for each coding site
      * @param {(state: object) => void} on.notes gets the phone's notifications and the switch
+     * @param {(song: ?object) => void} on.music gets the current song, or null
      * @param {(note: object) => void} on.arrived gets a notification that just arrived
      */
     constructor(on) {
@@ -53,6 +58,7 @@ export class Service {
             this._proxy.connectSignal('TodosChanged', () => this._refresh()),
             this._proxy.connectSignal('StatsChanged', () => this._loadStats()),
             this._proxy.connectSignal('FilesReceived', (_p, _s, [paths]) => on.files(paths)),
+            this._proxy.connectSignal('MusicChanged', () => this.loadMusic()),
             this._proxy.connectSignal('NotificationsChanged', () => this._loadNotes()),
             this._proxy.connectSignal('NotificationArrived',
                 (_p, _s, [app, title, text]) => on.arrived({app, title, text})),
@@ -64,6 +70,7 @@ export class Service {
         if (this._proxy.g_name_owner) {
             this._loadStats();
             this._loadNotes();
+            this.loadMusic();
         }
     }
 
@@ -71,6 +78,7 @@ export class Service {
         if (!this._proxy.g_name_owner) {
             this._on.todos(null);
             this._on.stats([]);
+            this._on.music(null);
             this._on.notes({setUp: false, on: false, notes: []});
             return;
         }
@@ -89,6 +97,28 @@ export class Service {
         } catch (e) {
             this._report(e);
         }
+    }
+
+    async loadMusic() {
+        if (!this._proxy.g_name_owner)
+            return;
+        try {
+            const [[app, title, artist, cover, playing, canPrevious, canNext, canSeek, position, length]] =
+                await this._proxy.GetMusicAsync(this._cancellable);
+            this._on.music(title
+                ? {app, title, artist, cover, playing, canPrevious, canNext, canSeek, position, length} : null);
+        } catch (e) {
+            this._report(e);
+        }
+    }
+
+    /** @param {string} action play-pause, next or previous */
+    controlMusic(action) {
+        this._send('ControlMusic', action);
+    }
+
+    seekMusic(milliseconds) {
+        this._send('SeekMusic', milliseconds);
     }
 
     async _loadNotes() {
