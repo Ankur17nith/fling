@@ -92,7 +92,15 @@ func run() error {
 		return err
 	}
 	board := newStatsBoard(statsFile)
-	desktop, err := connectBus(todos, board)
+	inboxFile, err := inboxPath()
+	if err != nil {
+		return err
+	}
+	inbox, err := openInbox(inboxFile)
+	if err != nil {
+		return fmt.Errorf("%s: %w", inboxFile, err)
+	}
+	desktop, err := connectBus(todos, board, inbox)
 	if err != nil {
 		log.Printf("the notch is not available: %v", err)
 	} else {
@@ -105,7 +113,7 @@ func run() error {
 		}
 	}}
 	srv := &http.Server{
-		Handler:           (&server{cfg: cfg, received: n.add, todos: todos}).handler(),
+		Handler:           (&server{cfg: cfg, received: n.add, todos: todos, inbox: inbox}).handler(),
 		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12},
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,

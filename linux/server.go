@@ -12,16 +12,20 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
 )
 
+var phoneID = regexp.MustCompile(`^[0-9a-f-]{8,64}$`)
+
 type server struct {
 	cfg      *Config
 	received func(path string)
 	todos    *todoStore
+	inbox    *inbox
 }
 
 func (s *server) handler() http.Handler {
@@ -31,6 +35,7 @@ func (s *server) handler() http.Handler {
 	}))
 	mux.HandleFunc("POST /v1/files", s.auth(s.upload))
 	mux.HandleFunc("POST /v1/todos", s.auth(s.syncTodos))
+	mux.HandleFunc("POST /v1/notifications", s.auth(s.syncNotifications))
 	return mux
 }
 
@@ -84,6 +89,23 @@ func (s *server) syncTodos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply(w, http.StatusOK, todoList{s.todos.all()})
+}
+
+// syncNotifications takes every notification that is on a phone now.
+func (s *server) syncNotifications(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Phone         string      `json:"phone"`
+		Notifications []phoneNote `json:"notifications"`
+	}
+	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&in)
+	if err != nil || !phoneID.MatchString(in.Phone) {
+		reply(w, http.StatusBadRequest, map[string]string{"error": "not a notification list"})
+		return
+	}
+	if err := s.inbox.replace(in.Phone, in.Notifications); err != nil {
+		log.Printf("could not save the notification setting: %v", err)
+	}
+	reply(w, http.StatusOK, struct{}{})
 }
 
 // idleReader drops a transfer that stalls, without limiting how long a big

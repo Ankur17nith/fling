@@ -21,8 +21,19 @@ const busXML = `<node>
     <method name="SetDone"><arg name="id" type="s" direction="in"/><arg name="done" type="b" direction="in"/></method>
     <method name="GetStats"><arg name="cards" type="a(ssass)" direction="out"/></method>
     <method name="RefreshStats"/>
+    <method name="GetNotifications">
+      <arg name="set_up" type="b" direction="out"/>
+      <arg name="on" type="b" direction="out"/>
+      <arg name="notifications" type="a(ssssx)" direction="out"/>
+    </method>
+    <method name="ShowNotifications"><arg name="on" type="b" direction="in"/></method>
+    <method name="ClearNotifications"><arg name="keys" type="as" direction="in"/></method>
     <signal name="TodosChanged"/>
     <signal name="StatsChanged"/>
+    <signal name="NotificationsChanged"/>
+    <signal name="NotificationArrived">
+      <arg name="app" type="s"/><arg name="title" type="s"/><arg name="text" type="s"/>
+    </signal>
     <signal name="FilesReceived"><arg name="paths" type="as"/></signal>
   </interface>` + introspect.IntrospectDataString + `</node>`
 
@@ -34,6 +45,7 @@ type busTodo struct {
 type busObject struct {
 	todos *todoStore
 	stats *statsBoard
+	inbox *inbox
 }
 
 func (b busObject) GetTodos() ([]busTodo, *dbus.Error) {
@@ -60,6 +72,18 @@ func (b busObject) RefreshStats() *dbus.Error {
 	return nil
 }
 
+func (b busObject) GetNotifications() (setUp, on bool, notes []phoneNote, _ *dbus.Error) {
+	settings, notes := b.inbox.all()
+	return settings.SetUp, settings.On, notes, nil
+}
+
+func (b busObject) ShowNotifications(on bool) *dbus.Error { return busError(b.inbox.setOn(on)) }
+
+func (b busObject) ClearNotifications(keys []string) *dbus.Error {
+	b.inbox.clear(keys)
+	return nil
+}
+
 func busError(err error) *dbus.Error {
 	if err == nil {
 		return nil
@@ -69,7 +93,7 @@ func busError(err error) *dbus.Error {
 
 type bus struct{ conn *dbus.Conn }
 
-func connectBus(todos *todoStore, stats *statsBoard) (*bus, error) {
+func connectBus(todos *todoStore, stats *statsBoard, inbox *inbox) (*bus, error) {
 	conn, err := dbus.ConnectSessionBus()
 	if err != nil {
 		return nil, err
@@ -77,7 +101,11 @@ func connectBus(todos *todoStore, stats *statsBoard) (*bus, error) {
 	b := &bus{conn}
 	todos.changed = func() { conn.Emit(busPath, busName+".TodosChanged") }
 	stats.changed = func() { conn.Emit(busPath, busName+".StatsChanged") }
-	if err := conn.Export(busObject{todos, stats}, busPath, busName); err != nil {
+	inbox.changed = func() { conn.Emit(busPath, busName+".NotificationsChanged") }
+	inbox.arrived = func(n phoneNote) {
+		conn.Emit(busPath, busName+".NotificationArrived", n.App, n.Title, n.Text)
+	}
+	if err := conn.Export(busObject{todos, stats, inbox}, busPath, busName); err != nil {
 		return nil, err
 	}
 	if err := conn.Export(introspect.Introspectable(busXML), busPath, "org.freedesktop.DBus.Introspectable"); err != nil {
