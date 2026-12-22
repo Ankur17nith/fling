@@ -22,6 +22,12 @@
     <string name="todo_not_paired">Saved on this phone. Pair your laptop to sync.</string>
     <string name="add">Add</string>
     <string name="back">Back</string>
+    <string name="notifications">Show notifications on laptop</string>
+    <string name="access_title">Allow notification access</string>
+    <string name="access_ask">In the next screen, allow Fling to read notifications. It sends them only to your paired laptop.</string>
+    <string name="access_blocked">If Android says the setting is restricted, open App info, tap ⋮ at the top, and choose “Allow restricted settings”. Then switch this on again.</string>
+    <string name="open_settings">Open settings</string>
+    <string name="app_info">App info</string>
     <string name="files">Files</string>
     <string name="send">Send</string>
     <string name="allow">Allow photos</string>

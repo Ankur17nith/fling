@@ -5,6 +5,7 @@ import android.Manifest.permission.READ_EXTERNAL_STORAGE
 import android.Manifest.permission.READ_MEDIA_IMAGES
 import android.Manifest.permission.READ_MEDIA_VIDEO
 import android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -29,6 +30,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import kotlin.concurrent.thread
@@ -39,6 +41,7 @@ class MainActivity : AppCompatActivity() {
     private val title by lazy { findViewById<TextView>(R.id.title) }
     private val empty by lazy { findViewById<View>(R.id.empty) }
     private val emptyText by lazy { findViewById<TextView>(R.id.empty_text) }
+    private val notifications by lazy { findViewById<MaterialSwitch>(R.id.notifications) }
     private val allow by lazy { findViewById<Button>(R.id.allow) }
 
     private val scan = registerForActivityResult(ScanContract()) { it.contents?.let(::offerPairing) }
@@ -49,9 +52,7 @@ class MainActivity : AppCompatActivity() {
     private val askPhotos = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         // After repeated refusals Android stops asking; only settings can help.
         if (!canReadPhotos() && photoPermissions().none(::shouldShowRequestPermissionRationale)) {
-            startActivity(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
-            )
+            openAppInfo()
         }
     }
 
@@ -83,6 +84,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.files).setOnClickListener { pick.launch(arrayOf("*/*")) }
         findViewById<View>(R.id.pair).setOnClickListener { showPairing() }
         findViewById<View>(R.id.todo).setOnClickListener { startActivity(Intent(this, TodoActivity::class.java)) }
+        notifications.setOnClickListener { switchNotifications(notifications.isChecked) }
         TodoSyncJob.schedule(this)
         if (savedInstanceState == null) openLink(intent)
     }
@@ -103,8 +105,50 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showLaptop() {
-        title.text = Laptop.load(this)?.name ?: getString(R.string.not_paired)
+        val laptop = Laptop.load(this)
+        title.text = laptop?.name ?: getString(R.string.not_paired)
+        // Access can be refused, or taken away in the settings.
+        val on = PhoneNotifications.isOn(this)
+        val allowed = PhoneNotifications.hasAccess(this)
+        if (on && !allowed) PhoneNotifications.setOn(this, false)
+        notifications.isChecked = on && allowed
+        notifications.isVisible = laptop != null
     }
+
+    private fun switchNotifications(on: Boolean) {
+        PhoneNotifications.setOn(this, on)
+        if (!on || PhoneNotifications.hasAccess(this)) return
+        // Android 13 and newer block this setting at first for apps from outside a store.
+        val blocked = Build.VERSION.SDK_INT >= 33
+        val text = getString(R.string.access_ask) + if (blocked) "\n\n" + getString(R.string.access_blocked) else ""
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.access_title)
+            .setMessage(text)
+            .setPositiveButton(R.string.open_settings) { _, _ -> openNotificationAccess() }
+            .apply { if (blocked) setNeutralButton(R.string.app_info) { _, _ -> openAppInfo() } }
+            .setNegativeButton(R.string.cancel) { _, _ -> showLaptop() }
+            .setOnCancelListener { showLaptop() }
+            .show()
+    }
+
+    private fun openNotificationAccess() {
+        val list = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        if (Build.VERSION.SDK_INT < 30) return startActivity(list)
+        try {
+            startActivity(
+                Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                    Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                    PhoneNotifications.component(this).flattenToString(),
+                ),
+            )
+        } catch (_: ActivityNotFoundException) {
+            startActivity(list)
+        }
+    }
+
+    private fun openAppInfo() = startActivity(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
+    )
 
     private fun refresh() {
         if (!canReadPhotos()) {
@@ -165,6 +209,7 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton(R.string.pair) { _, _ ->
                 Laptop.save(this, laptop)
                 TodoSyncJob.schedule(this)
+                PhoneNotifications.resend()
                 showLaptop()
                 toast(getString(R.string.paired, laptop.name))
                 if (Build.VERSION.SDK_INT >= 33 && !granted(POST_NOTIFICATIONS)) askNotifications.launch(POST_NOTIFICATIONS)
