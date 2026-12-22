@@ -1,0 +1,11 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="todo"
+        android:shortcutShortLabel="@string/new_todo">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="io.github.ankur17nith.fling.TodoActivity"
+            android:targetPackage="io.github.ankur17nith.fling" />
+    </shortcut>
+</shortcuts>

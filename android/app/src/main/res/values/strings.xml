@@ -13,6 +13,15 @@
     <string name="pair_bad">That is not a Fling code.</string>
     <string name="paired">Paired with %s</string>
     <string name="not_paired">No laptop yet</string>
+    <string name="todo">To-do</string>
+    <string name="new_todo">New to-do</string>
+    <string name="todo_hint">Add a to-do</string>
+    <string name="todo_empty">Nothing to do. Add something and it shows up in your laptop’s notch.</string>
+    <string name="todo_synced">Synced with %s</string>
+    <string name="todo_waiting">Saved on this phone. Syncs when %s is on the same network.</string>
+    <string name="todo_not_paired">Saved on this phone. Pair your laptop to sync.</string>
+    <string name="add">Add</string>
+    <string name="back">Back</string>
     <string name="files">Files</string>
     <string name="send">Send</string>
     <string name="allow">Allow photos</string>

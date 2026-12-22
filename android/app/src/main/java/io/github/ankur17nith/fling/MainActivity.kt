@@ -82,6 +82,8 @@ class MainActivity : AppCompatActivity() {
         allow.setOnClickListener { askPhotos.launch(photoPermissions()) }
         findViewById<View>(R.id.files).setOnClickListener { pick.launch(arrayOf("*/*")) }
         findViewById<View>(R.id.pair).setOnClickListener { showPairing() }
+        findViewById<View>(R.id.todo).setOnClickListener { startActivity(Intent(this, TodoActivity::class.java)) }
+        TodoSyncJob.schedule(this)
         if (savedInstanceState == null) openLink(intent)
     }
 
@@ -162,6 +164,7 @@ class MainActivity : AppCompatActivity() {
             .setMessage(getString(R.string.pair_ask, laptop.name))
             .setPositiveButton(R.string.pair) { _, _ ->
                 Laptop.save(this, laptop)
+                TodoSyncJob.schedule(this)
                 showLaptop()
                 toast(getString(R.string.paired, laptop.name))
                 if (Build.VERSION.SDK_INT >= 33 && !granted(POST_NOTIFICATIONS)) askNotifications.launch(POST_NOTIFICATIONS)
