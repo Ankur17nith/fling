@@ -1,0 +1,413 @@
+import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import GnomeDesktop from 'gi://GnomeDesktop';
+import Pango from 'gi://Pango';
+import St from 'gi://St';
+
+import {GrabHelper} from 'resource:///org/gnome/shell/ui/grabHelper.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+import {Backdrop} from './backdrop.js';
+
+const OPEN_WIDTH = 380;
+const LIST_HEIGHT = 280;
+const PILL_TEXT_WIDTH = 220;
+const MORPH_MS = 320;
+const FILES_MS = 6000;
+const THEMES = {
+    // Floating themes keep a gap to the screen edge; the others hang from it.
+    glass: {name: 'Glass', floating: true, blur: 0.62},
+    frost: {name: 'Frost', floating: true, blur: 1},
+    ink: {name: 'Ink'},
+    paper: {name: 'Paper', floating: true},
+    dusk: {name: 'Dusk'},
+};
+const GAP = 5;
+const PICTURE = /\.(jpe?g|png|webp|gif)$/i;
+
+function column(params) {
+    const box = new St.BoxLayout(params);
+    // GNOME 48 renamed this property.
+    if ('orientation' in box)
+        box.orientation = Clutter.Orientation.VERTICAL;
+    else
+        box.vertical = true;
+    return box;
+}
+
+function label(text, style_class, params = {}) {
+    const actor = new St.Label({text, style_class, y_align: Clutter.ActorAlign.CENTER, ...params});
+    actor.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+    return actor;
+}
+
+function wrappingLabel(text, style_class) {
+    const actor = label(text, style_class, {x_expand: true});
+    actor.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+    actor.clutter_text.line_wrap = true;
+    actor.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
+    return actor;
+}
+
+/**
+ * The notch has three shapes: a pill with the clock and the next to-do, a card
+ * for files that just arrived, and an open panel with the whole list. One
+ * black shape morphs between them.
+ */
+export class Notch {
+    constructor({onAdd, onDone, onTheme}) {
+        this._onAdd = onAdd;
+        this._onDone = onDone;
+        this._onTheme = onTheme;
+        this._theme = 'ink';
+        this._todos = null;
+        this._files = [];
+        this._shape = null;
+
+        this._shell = new St.Widget({
+            style_class: 'fling-notch',
+            clip_to_allocation: true,
+            reactive: true,
+            layout_manager: new Clutter.BinLayout(),
+        });
+        this._skin = new St.Widget({style_class: 'fling-skin', x_expand: true, y_expand: true});
+        this._shell.add_child(this._skin);
+        this._buildPill();
+        this._buildFiles();
+        this._buildPanel();
+
+        // The clock moves into the notch. The original keeps its place, so the
+        // calendar still opens where it should.
+        this._dateMenu = Main.panel.statusArea.dateMenu;
+        this._dateMenu.opacity = 0;
+
+        Main.layoutManager.addTopChrome(this._shell);
+        this._grab = new GrabHelper(this._shell);
+        this._monitorsId = Main.layoutManager.connect('monitors-changed', () => this._morph(this._shape, false));
+        this._panelId = Main.layoutManager.panelBox.connect('notify::height', () => this._morph(this._shape, false));
+
+        this._clock = new GnomeDesktop.WallClock();
+        this._clockId = this._clock.connect('notify::clock', () => this._updatePill());
+        this._updatePill();
+        this._updateList();
+        this._morph(this._pill, false);
+    }
+
+    _buildPill() {
+        this._pill = new St.Button({style_class: 'fling-pill', can_focus: true, accessible_name: 'Fling'});
+        const row = new St.BoxLayout({y_align: Clutter.ActorAlign.CENTER});
+        this._time = label('', 'fling-time');
+        this._dot = new St.Widget({style_class: 'fling-dot', y_align: Clutter.ActorAlign.CENTER});
+        this._next = label('', 'fling-next');
+        row.add_child(this._time);
+        row.add_child(this._dot);
+        row.add_child(this._next);
+        this._pill.set_child(row);
+        this._pill.connect('clicked', () => this.open());
+        this._shell.add_child(this._pill);
+    }
+
+    _buildFiles() {
+        this._filesCard = new St.BoxLayout({style_class: 'fling-files'});
+        this._preview = new St.Icon({style_class: 'fling-preview', icon_size: 44});
+        const text = column({y_align: Clutter.ActorAlign.CENTER, x_expand: true});
+        this._filesTitle = label('', 'fling-title');
+        this._filesName = label('', 'fling-muted');
+        text.add_child(this._filesTitle);
+        text.add_child(this._filesName);
+        const openButton = this._textButton('Open', () => this._openFiles(false));
+        const folderButton = this._textButton('Folder', () => this._openFiles(true));
+        for (const child of [this._preview, text, openButton, folderButton])
+            this._filesCard.add_child(child);
+        this._shell.add_child(this._filesCard);
+    }
+
+    _buildPanel() {
+        this._panel = column({style_class: 'fling-panel'});
+        const header = new St.BoxLayout();
+        this._bigTime = label('', 'fling-title', {x_expand: true});
+        header.add_child(this._bigTime);
+        this._swatches = {};
+        for (const [id, {name}] of Object.entries(THEMES)) {
+            const swatch = new St.Button({
+                style_class: `fling-swatch fling-swatch-${id}`,
+                accessible_name: `${name} theme`,
+                can_focus: true, y_align: Clutter.ActorAlign.CENTER,
+            });
+            swatch.connect('clicked', () => this._onTheme(id));
+            this._swatches[id] = swatch;
+            header.add_child(swatch);
+        }
+        header.add_child(this._textButton('Calendar', () => {
+            this.close();
+            Main.panel.toggleCalendar();
+        }));
+        this._entry = new St.Entry({
+            style_class: 'fling-entry',
+            hint_text: 'Add a to-do',
+            can_focus: true,
+            x_expand: true,
+        });
+        this._entry.clutter_text.set_max_length(500);
+        this._entry.clutter_text.connect('activate', () => this._submit());
+        this._list = column({style_class: 'fling-list', x_expand: true});
+        this._scroll = new St.ScrollView({
+            hscrollbar_policy: St.PolicyType.NEVER,
+            vscrollbar_policy: St.PolicyType.AUTOMATIC,
+            overlay_scrollbars: true,
+            x_expand: true,
+            style: `max-height: ${LIST_HEIGHT}px;`,
+        });
+        this._scroll.set_child(this._list);
+        this._message = wrappingLabel('', 'fling-muted');
+        for (const child of [header, this._entry, this._message, this._scroll])
+            this._panel.add_child(child);
+        this._shell.add_child(this._panel);
+    }
+
+    _textButton(text, action) {
+        const button = new St.Button({
+            label: text, style_class: 'fling-button', can_focus: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        button.connect('clicked', action);
+        return button;
+    }
+
+    setTheme(theme) {
+        this._shell.remove_style_class_name(`fling-${this._theme}`);
+        this._theme = theme in THEMES ? theme : 'ink';
+        this._shell.add_style_class_name(`fling-${this._theme}`);
+        for (const [id, swatch] of Object.entries(this._swatches)) {
+            swatch.checked = id === this._theme;
+            swatch[id === this._theme ? 'add_style_pseudo_class' : 'remove_style_pseudo_class']('selected');
+        }
+        this._updatePill();
+        this._morph(this._shape, false);
+    }
+
+    /** @param {?object[]} todos the list, or null while Fling is not running */
+    setTodos(todos) {
+        this._todos = todos;
+        this._updatePill();
+        this._updateList();
+        this._morph(this._shape, true);
+    }
+
+    _updatePill() {
+        this._time.text = this._clock.clock;
+        this._bigTime.text = this._clock.clock;
+        const next = this._todos?.find(t => !t.done);
+        this._dot.visible = this._next.visible = !!next;
+        this._next.text = next?.text ?? '';
+        // Long to-dos are shortened, so the notch stays a notch.
+        this._next.style = null;
+        const [, natural] = this._next.get_preferred_width(-1);
+        const limit = PILL_TEXT_WIDTH * this._scale;
+        this._next.style = natural > limit ? `width: ${PILL_TEXT_WIDTH}px;` : null;
+        if (this._shape === this._pill)
+            this._morph(this._pill, true);
+    }
+
+    _updateList() {
+        this._list.destroy_all_children();
+        for (const todo of this._todos ?? [])
+            this._list.add_child(this._row(todo));
+        this._scroll.visible = !!this._todos?.length;
+        this._entry.visible = this._todos !== null;
+        this._message.visible = !this._todos?.length;
+        this._message.text = this._todos
+            ? 'Nothing to do. Type above, or add one on your phone.'
+            : 'Fling is not running. Start it with: fling install';
+    }
+
+    _row(todo) {
+        const row = new St.Button({
+            style_class: todo.done ? 'fling-row fling-done' : 'fling-row',
+            can_focus: true, x_expand: true, x_align: Clutter.ActorAlign.FILL,
+            toggle_mode: true, checked: todo.done,
+            accessible_name: todo.text,
+        });
+        const box = new St.BoxLayout({x_expand: true});
+        const ring = new St.Bin({style_class: 'fling-ring', y_align: Clutter.ActorAlign.CENTER});
+        if (todo.done)
+            ring.set_child(new St.Icon({icon_name: 'object-select-symbolic', icon_size: 12}));
+        const text = wrappingLabel(todo.text, 'fling-text');
+        if (todo.done)
+            text.clutter_text.set_markup(`<s>${GLib.markup_escape_text(todo.text, -1)}</s>`);
+        box.add_child(ring);
+        box.add_child(text);
+        row.set_child(box);
+        row.connect('clicked', () => this._onDone(todo.id, !todo.done));
+        return row;
+    }
+
+    async _submit() {
+        const text = this._entry.text.trim();
+        if (!text)
+            return;
+        // Keep what was typed until it is safely stored.
+        if (await this._onAdd(text) && this._shell)
+            this._entry.text = '';
+    }
+
+    /** @param {string[]} paths files that just arrived from the phone */
+    showFiles(paths) {
+        if (!paths.length)
+            return;
+        this._files = paths;
+        const file = Gio.File.new_for_path(paths[0]);
+        this._filesTitle.text = paths.length === 1 ? 'From your phone' : `${paths.length} files from your phone`;
+        this._filesName.text = paths.length === 1 ? file.get_basename() : file.get_parent().get_basename();
+        this._preview.gicon = PICTURE.test(paths[0])
+            ? new Gio.FileIcon({file})
+            : new Gio.ThemedIcon({name: 'folder-download-symbolic'});
+        if (this._shape === this._panel)
+            return;
+        this._morph(this._filesCard, true);
+        this._clearTimer();
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FILES_MS, () => {
+            // Wait while the pointer is on it.
+            if (this._pointerInside())
+                return GLib.SOURCE_CONTINUE;
+            this._timer = 0;
+            this._morph(this._pill, true);
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _pointerInside() {
+        const [x, y] = global.get_pointer();
+        const [left, top] = this._shell.get_transformed_position();
+        return x >= left && x < left + this._shell.width && y >= top && y < top + this._shell.height;
+    }
+
+    _openFiles(folder) {
+        const file = Gio.File.new_for_path(this._files[0]);
+        const target = folder || this._files.length > 1 ? file.get_parent() : file;
+        Gio.AppInfo.launch_default_for_uri_async(target.get_uri(),
+            global.create_app_launch_context(0, -1), null, (_source, result) => {
+                try {
+                    Gio.AppInfo.launch_default_for_uri_finish(result);
+                } catch (e) {
+                    Main.notifyError('Fling could not open the file', e.message);
+                }
+            });
+        this._clearTimer();
+        this._morph(this._pill, true);
+    }
+
+    toggle() {
+        if (this._shape === this._panel)
+            this.close();
+        else
+            this.open();
+    }
+
+    open() {
+        if (this._shape === this._panel)
+            return;
+        this._clearTimer();
+        this._morph(this._panel, true);
+        const grabbed = this._grab.grab({
+            actor: this._shell,
+            focus: this._entry.visible ? this._entry : this._panel,
+            onUngrab: () => this._morph(this._pill, true),
+        });
+        if (!grabbed)
+            this._morph(this._pill, true);
+    }
+
+    close() {
+        this._grab.ungrab({actor: this._shell});
+    }
+
+    get _scale() {
+        return St.ThemeContext.get_for_stage(global.stage).scale_factor;
+    }
+
+    /** Shows one shape, and grows or shrinks the notch to fit it. */
+    _morph(shape, animate) {
+        if (!shape)
+            return;
+        const changed = shape !== this._shape;
+        this._shape = shape;
+        for (const child of [this._pill, this._filesCard, this._panel]) {
+            child.visible = child === shape;
+            child.reactive = child === shape;
+        }
+        const monitor = Main.layoutManager.primaryMonitor;
+        if (!monitor)
+            return;
+        this._shell.visible = true;
+        const wide = shape !== this._pill;
+        const width = wide
+            ? Math.min(OPEN_WIDTH * this._scale, monitor.width)
+            : shape.get_preferred_width(-1)[1];
+        const {floating, blur} = THEMES[this._theme];
+        const gap = floating ? GAP * this._scale : 0;
+        const height = wide
+            ? shape.get_preferred_height(width)[1]
+            : Main.layoutManager.panelBox.height - 2 * gap;
+        // The top bar is already behind the pill, so only open shapes need blur.
+        if (wide && blur)
+            this._backdrop ??= new Backdrop(this._shell);
+        this._backdrop?.setBrightness(blur ?? 1);
+        this._shell[wide ? 'add_style_class_name' : 'remove_style_class_name']('fling-open');
+
+        const target = {
+            x: monitor.x + Math.round((monitor.width - width) / 2),
+            y: monitor.y + gap,
+            width: Math.ceil(width),
+            height: Math.ceil(height),
+        };
+        this._shell.remove_all_transitions();
+        if (!animate) {
+            this._shell.set(target);
+            shape.opacity = 255;
+            this._dropBackdrop();
+            return;
+        }
+        this._shell.ease({
+            ...target,
+            duration: MORPH_MS,
+            onComplete: () => this._dropBackdrop(),
+            // A slight overshoot when it opens; a calm return when it closes.
+            mode: wide && changed ? Clutter.AnimationMode.EASE_OUT_BACK : Clutter.AnimationMode.EASE_OUT_CUBIC,
+        });
+        if (changed) {
+            shape.opacity = 0;
+            shape.ease({opacity: 255, duration: MORPH_MS, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        }
+    }
+
+    _dropBackdrop() {
+        if (this._shape !== this._pill && THEMES[this._theme].blur)
+            return;
+        this._backdrop?.destroy();
+        this._backdrop = null;
+    }
+
+    _clearTimer() {
+        if (this._timer)
+            GLib.source_remove(this._timer);
+        this._timer = 0;
+    }
+
+    destroy() {
+        this._clearTimer();
+        if (this._grab.grabbed)
+            this._grab.ungrab({actor: this._shell});
+        this._clock.disconnect(this._clockId);
+        Main.layoutManager.disconnect(this._monitorsId);
+        Main.layoutManager.panelBox.disconnect(this._panelId);
+        this._dateMenu.opacity = 255;
+        this._shell.remove_all_transitions();
+        this._backdrop?.destroy();
+        this._backdrop = null;
+        this._shell.destroy();
+        this._shell = null;
+        this._shape = null;
+    }
+}

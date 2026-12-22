@@ -1,0 +1,42 @@
+import Meta from 'gi://Meta';
+import Shell from 'gi://Shell';
+
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+import {Notch} from './notch.js';
+import {Service} from './service.js';
+
+export default class FlingExtension extends Extension {
+    enable() {
+        this._settings = this.getSettings();
+        this._notch = new Notch({
+            onAdd: text => this._service.add(text),
+            onDone: (id, done) => this._service.setDone(id, done),
+            onTheme: theme => this._settings.set_string('theme', theme),
+        });
+        this._themeId = this._settings.connect('changed::theme', () => this._applyTheme());
+        this._applyTheme();
+        this._service = new Service(
+            todos => this._notch.setTodos(todos),
+            paths => this._notch.showFiles(paths));
+        Main.wm.addKeybinding('open-notch', this._settings,
+            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+            () => this._notch.toggle());
+    }
+
+    _applyTheme() {
+        this._notch.setTheme(this._settings.get_string('theme'));
+    }
+
+    disable() {
+        this._settings.disconnect(this._themeId);
+        Main.wm.removeKeybinding('open-notch');
+        this._service.destroy();
+        this._service = null;
+        this._notch.destroy();
+        this._notch = null;
+        this._settings = null;
+    }
+}
