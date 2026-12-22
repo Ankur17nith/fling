@@ -21,6 +21,7 @@ const usage = `Fling: hold a photo on your phone, get it on your laptop.
   fling pair         show the QR code to scan with the phone
   fling run          receive files in this terminal
   fling dir [PATH]   show or change where files are saved
+  fling stats        LeetCode and Codeforces in the notch
   fling reset        forget every paired phone
   fling uninstall    stop starting at login
 `
@@ -43,6 +44,8 @@ func main() {
 		err = uninstall()
 	case "reset":
 		err = reset()
+	case "stats":
+		err = stats(os.Args[2:])
 	case "dir":
 		err = dir(os.Args[2:])
 	default:
@@ -84,9 +87,17 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("to-do list %s: %w", path, err)
 	}
-	desktop, err := connectBus(todos)
+	statsFile, err := statsPath()
+	if err != nil {
+		return err
+	}
+	board := newStatsBoard(statsFile)
+	desktop, err := connectBus(todos, board)
 	if err != nil {
 		log.Printf("the notch is not available: %v", err)
+	} else {
+		// Only the notch shows stats, so without it nothing is fetched.
+		go board.run()
 	}
 	n := &notifier{delay: 1500 * time.Millisecond, show: func(paths []string) {
 		if !desktop.showFiles(paths) {

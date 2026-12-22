@@ -19,7 +19,10 @@ const busXML = `<node>
     <method name="GetTodos"><arg name="todos" type="a(ssb)" direction="out"/></method>
     <method name="AddTodo"><arg name="text" type="s" direction="in"/></method>
     <method name="SetDone"><arg name="id" type="s" direction="in"/><arg name="done" type="b" direction="in"/></method>
+    <method name="GetStats"><arg name="cards" type="a(ssass)" direction="out"/></method>
+    <method name="RefreshStats"/>
     <signal name="TodosChanged"/>
+    <signal name="StatsChanged"/>
     <signal name="FilesReceived"><arg name="paths" type="as"/></signal>
   </interface>` + introspect.IntrospectDataString + `</node>`
 
@@ -28,7 +31,10 @@ type busTodo struct {
 	Done     bool
 }
 
-type busObject struct{ todos *todoStore }
+type busObject struct {
+	todos *todoStore
+	stats *statsBoard
+}
 
 func (b busObject) GetTodos() ([]busTodo, *dbus.Error) {
 	out := []busTodo{}
@@ -47,6 +53,13 @@ func (b busObject) SetDone(id string, done bool) *dbus.Error {
 	return busError(b.todos.setDone(id, done))
 }
 
+func (b busObject) GetStats() ([]statsCard, *dbus.Error) { return b.stats.all(), nil }
+
+func (b busObject) RefreshStats() *dbus.Error {
+	b.stats.ask()
+	return nil
+}
+
 func busError(err error) *dbus.Error {
 	if err == nil {
 		return nil
@@ -56,14 +69,15 @@ func busError(err error) *dbus.Error {
 
 type bus struct{ conn *dbus.Conn }
 
-func connectBus(todos *todoStore) (*bus, error) {
+func connectBus(todos *todoStore, stats *statsBoard) (*bus, error) {
 	conn, err := dbus.ConnectSessionBus()
 	if err != nil {
 		return nil, err
 	}
 	b := &bus{conn}
 	todos.changed = func() { conn.Emit(busPath, busName+".TodosChanged") }
-	if err := conn.Export(busObject{todos}, busPath, busName); err != nil {
+	stats.changed = func() { conn.Emit(busPath, busName+".StatsChanged") }
+	if err := conn.Export(busObject{todos, stats}, busPath, busName); err != nil {
 		return nil, err
 	}
 	if err := conn.Export(introspect.Introspectable(busXML), busPath, "org.freedesktop.DBus.Introspectable"); err != nil {
