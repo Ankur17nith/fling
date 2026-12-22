@@ -1,0 +1,635 @@
+#!/usr/bin/env python3
+"""Fling's notch for every desktop except GNOME, which has its own version.
+
+On Wayland it uses the layer-shell protocol (KDE Plasma, Hyprland, Sway, niri,
+COSMIC, labwc, ...). On X11 it is a dock window (Xfce, Cinnamon, MATE, i3, ...).
+
+  fling-notch            show the notch
+  fling-notch --toggle   open or close it; bind this to a key such as Super+T
+"""
+import json
+import math
+import os
+import sys
+import time
+
+import cairo
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
+
+try:
+    gi.require_version("GtkLayerShell", "0.1")
+    from gi.repository import GtkLayerShell
+except (ValueError, ImportError):
+    GtkLayerShell = None
+
+NAME = "io.github.ankur17nith.Fling"
+PATH = "/io/github/ankur17nith/Fling"
+NOTCH_NAME = NAME + ".Notch"
+APP_ID = NAME + ".DesktopNotch"
+
+OPEN_WIDTH = 380
+LIST_HEIGHT = 280
+PANEL_MARGIN = 18
+PILL_TEXT_CHARS = 28
+MORPH_MS = 260
+FILES_MS = 6000
+PICTURES = (".jpg", ".jpeg", ".png", ".webp", ".gif")
+
+# name: (label, floating, top, bottom, text, muted, soft, hover, line, spark, check)
+THEMES = {
+    "glass": ("Glass", True, "rgba(38,38,42,0.92)", "rgba(28,28,30,0.90)", "#ffffff", "rgba(255,255,255,0.72)",
+              "rgba(255,255,255,0.13)", "rgba(255,255,255,0.24)", "rgba(255,255,255,0.4)", "#ff5a36", "#1c1c1e"),
+    "frost": ("Frost", True, "rgba(255,255,255,0.94)", "rgba(226,238,250,0.90)", "#0d1117", "rgba(13,17,23,0.74)",
+              "rgba(13,17,23,0.06)", "rgba(13,17,23,0.12)", "rgba(13,17,23,0.28)", "#e0401c", "#ffffff"),
+    "ink": ("Ink", False, "#000000", "#000000", "#f5f5f5", "#9a9a9a",
+            "#1f1f1f", "#363636", "#5a5a5a", "#ff5a36", "#000000"),
+    "paper": ("Paper", True, "#ffffff", "#ffffff", "#111111", "#6b6b6b",
+              "#f0f0f0", "#e0e0e0", "#b5b5b5", "#ff5a36", "#ffffff"),
+    "dusk": ("Dusk", False, "#24122f", "#431c4d", "#fbeffa", "#c9a9cf",
+             "rgba(255,255,255,0.10)", "rgba(255,255,255,0.20)", "rgba(255,255,255,0.35)", "#ff7a59", "#24122f"),
+}
+SWATCHES = {"glass": "#8b99aa", "frost": "#cfe6fa", "ink": "#000000", "paper": "#ffffff", "dusk": "#7b3fa0"}
+
+
+def css_for(theme):
+    _, _, _, _, text, muted, soft, hover, line, spark, check = THEMES[theme]
+    swatches = "\n".join(f".swatch-{k} {{ background: {v}; }}" for k, v in SWATCHES.items())
+    return f"""
+window {{ background: transparent; }}
+* {{ color: {text}; font-size: 14px; text-shadow: none; -gtk-icon-shadow: none; }}
+button, entry {{ background: none; border: none; box-shadow: none; outline: none; min-height: 0; min-width: 0; }}
+.pill {{ padding: 0 16px; border-radius: 99px; }}
+.pill:focus {{ background: {soft}; }}
+.strong {{ font-weight: 700; }}
+.muted, .muted label {{ color: {muted}; }}
+.dot {{ color: {spark}; }}
+.action {{ padding: 6px 12px; border-radius: 99px; background: {soft}; }}
+.action:hover, .action:focus {{ background: {hover}; }}
+.swatch {{ min-width: 14px; min-height: 14px; padding: 0; border-radius: 99px; border: 2px solid {line}; }}
+.swatch:checked, .swatch:focus {{ border-color: {spark}; }}
+{swatches}
+entry {{ padding: 10px 14px; border-radius: 14px; background: {soft}; caret-color: {spark}; border: 2px solid transparent; }}
+entry:focus {{ border-color: {line}; }}
+.row {{ padding: 8px 10px; border-radius: 12px; }}
+.row:hover, .row:focus {{ background: {soft}; }}
+.ring {{ min-width: 16px; min-height: 16px; border-radius: 99px; border: 2px solid {muted}; }}
+.row:hover .ring {{ border-color: {spark}; }}
+.done .ring {{ background: {text}; border-color: {text}; }}
+.done .ring * {{ color: {check}; }}
+.done .text {{ color: {muted}; }}
+scrolledwindow, viewport {{ background: none; border: none; }}
+""".encode()
+
+
+class Settings:
+    """Remembers the theme in ~/.config/fling/notch.json."""
+
+    def __init__(self):
+        self.path = os.path.join(GLib.get_user_config_dir(), "fling", "notch.json")
+        try:
+            with open(self.path, encoding="utf-8") as f:
+                theme = json.load(f).get("theme")
+        except (OSError, ValueError, AttributeError):
+            theme = None
+        self.theme = theme if theme in THEMES else "glass"
+
+    def save(self, theme):
+        self.theme = theme
+        try:
+            os.makedirs(os.path.dirname(self.path), mode=0o700, exist_ok=True)
+            with open(self.path, "w", encoding="utf-8") as f:
+                json.dump({"theme": theme}, f)
+        except OSError as e:
+            print(f"fling-notch: could not save the theme: {e}", file=sys.stderr)
+
+
+class Service:
+    """The link to the Fling program that runs in the background."""
+
+    def __init__(self, on_todos, on_files):
+        self.on_todos = on_todos
+        self.on_files = on_files
+        self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        # Owning this name tells Fling to leave file notifications to us.
+        Gio.bus_own_name_on_connection(self.bus, NOTCH_NAME, Gio.BusNameOwnerFlags.NONE, None, None)
+        self.bus.signal_subscribe(NAME, NAME, None, PATH, None, Gio.DBusSignalFlags.NONE, self._signal)
+        Gio.bus_watch_name_on_connection(
+            self.bus, NAME, Gio.BusNameWatcherFlags.NONE,
+            lambda *_: self.refresh(), lambda *_: self.on_todos(None))
+
+    def _signal(self, _bus, _sender, _path, _interface, name, args):
+        if name == "TodosChanged":
+            self.refresh()
+        elif name == "FilesReceived":
+            self.on_files(args.unpack()[0])
+
+    def refresh(self):
+        self._call("GetTodos", None, lambda result: self.on_todos(result[0]))
+
+    def add(self, text, on_saved):
+        self._call("AddTodo", GLib.Variant("(s)", (text,)), lambda _: on_saved())
+
+    def set_done(self, todo, done):
+        self._call("SetDone", GLib.Variant("(sb)", (todo, done)), lambda _: None)
+
+    def _call(self, method, args, then):
+        def finish(bus, result):
+            try:
+                value = bus.call_finish(result).unpack()
+            except GLib.Error as e:
+                print(f"fling-notch: {e.message}", file=sys.stderr)
+                return
+            then(value)
+
+        self.bus.call(NAME, PATH, NAME, method, args, None, Gio.DBusCallFlags.NO_AUTO_START, 5000, None, finish)
+
+
+def add_class(widget, *names):
+    for name in names:
+        widget.get_style_context().add_class(name)
+    return widget
+
+
+def make_label(text="", *classes, wrap=False):
+    label = Gtk.Label(label=text, xalign=0)
+    if wrap:
+        label.set_line_wrap(True)
+        label.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        # Without this a long to-do would widen the notch.
+        label.set_max_width_chars(1)
+        label.set_hexpand(True)
+    else:
+        label.set_ellipsize(Pango.EllipsizeMode.END)
+    return add_class(label, *classes)
+
+
+def make_button(child, action, *classes):
+    button = Gtk.Button()
+    button.add(child)
+    button.set_relief(Gtk.ReliefStyle.NONE)
+    button.set_valign(Gtk.Align.CENTER)
+    button.connect("clicked", lambda _: action())
+    return add_class(button, *classes)
+
+
+def rounded(cr, x, y, w, h, top, bottom):
+    top, bottom = min(top, w / 2, h / 2), min(bottom, w / 2, h / 2)
+    cr.new_sub_path()
+    cr.arc(x + w - top, y + top, top, -math.pi / 2, 0)
+    cr.arc(x + w - bottom, y + h - bottom, bottom, 0, math.pi / 2)
+    cr.arc(x + bottom, y + h - bottom, bottom, math.pi / 2, math.pi)
+    cr.arc(x + top, y + top, top, math.pi, 1.5 * math.pi)
+    cr.close_path()
+
+
+def rgba(text):
+    color = Gdk.RGBA()
+    color.parse(text)
+    return color
+
+
+class Notch(Gtk.ApplicationWindow):
+    """One shape that morphs between a pill, a file card and an open panel."""
+
+    def __init__(self, app):
+        super().__init__(application=app, title="Fling")
+        self.settings = Settings()
+        self.todos = None
+        self.files = []
+        self.shape = "pill"
+        self.size = None
+        self.morph_id = self.files_id = self.blur_id = 0
+        self.wayland = "Wayland" in type(Gdk.Display.get_default()).__name__
+
+        self.set_decorated(False)
+        self.set_app_paintable(True)
+        visual = self.get_screen().get_rgba_visual()
+        self.see_through = visual is not None and self.get_screen().is_composited()
+        if visual:
+            self.set_visual(visual)
+        self.css = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_screen(
+            self.get_screen(), self.css, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=MORPH_MS)
+        self.stack.set_homogeneous(False)
+        self.shapes = {"pill": self._build_pill(), "files": self._build_files(), "panel": self._build_panel()}
+        for name, widget in self.shapes.items():
+            self.stack.add_named(widget, name)
+        # A layout may be smaller than its child, which the morph relies on.
+        self.canvas = Gtk.Layout()
+        self.canvas.add(self.stack)
+        self.add(self.canvas)
+
+        self._place()
+        self.connect("draw", self._draw)
+        # After the focused widget, so input methods see their keys first.
+        self.connect_after("key-press-event", self._key)
+        self.connect("button-press-event", self._pressed)
+        self.connect("focus-in-event", self._focus_in)
+        self.connect("focus-out-event", self._focus_out)
+        self.set_theme(self.settings.theme, save=False)
+        self._tick()
+
+        self.service = Service(self.set_todos, self.show_files)
+        self.show_all()
+        self._refresh_list()
+        self._morph(False)
+
+    # Building
+
+    def _build_pill(self):
+        row = Gtk.Box(spacing=9, valign=Gtk.Align.CENTER)
+        self.time = make_label("", "strong")
+        self.dot = make_label("●", "dot")
+        self.next = make_label("", "muted")
+        self.next.set_max_width_chars(PILL_TEXT_CHARS)
+        for child in (self.time, self.dot, self.next):
+            row.add(child)
+        pill = make_button(row, self.open_panel, "pill")
+        pill.set_valign(Gtk.Align.FILL)
+        pill.get_accessible().set_name("Open Fling")
+        return pill
+
+    def _build_files(self):
+        card = Gtk.Box(spacing=12, margin_start=18, margin_end=18, margin_top=14, margin_bottom=14)
+        self.preview = Gtk.Image(pixel_size=44)
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
+        self.files_title = make_label("", "strong")
+        self.files_name = make_label("", "muted")
+        text.add(self.files_title)
+        text.add(self.files_name)
+        for child in (self.preview, text,
+                      make_button(Gtk.Label(label="Open"), lambda: self._open_files(False), "action"),
+                      make_button(Gtk.Label(label="Folder"), lambda: self._open_files(True), "action")):
+            card.add(child)
+        return card
+
+    def _build_panel(self):
+        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
+                        margin_start=PANEL_MARGIN, margin_end=PANEL_MARGIN, margin_top=14, margin_bottom=18)
+        header = Gtk.Box(spacing=8)
+        self.big_time = make_label("", "strong")
+        header.pack_start(self.big_time, True, True, 0)
+        self.swatches = {}
+        for theme, (name, *_rest) in THEMES.items():
+            swatch = make_button(Gtk.Box(), lambda t=theme: self.set_theme(t), "swatch", f"swatch-{theme}")
+            swatch.set_tooltip_text(f"{name} theme")
+            swatch.get_accessible().set_name(f"{name} theme")
+            self.swatches[theme] = swatch
+            header.add(swatch)
+        self.entry = Gtk.Entry(placeholder_text="Add a to-do", max_length=500)
+        self.entry.connect("activate", lambda _: self._submit())
+        self.message = make_label("", "muted", wrap=True)
+        self.list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.scroll.add(self.list)
+        for child in (header, self.entry, self.message, self.scroll):
+            panel.add(child)
+        return panel
+
+    def _build_row(self, todo, text, done):
+        ring = add_class(Gtk.Box(valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER), "ring")
+        if done:
+            ring.pack_start(Gtk.Image.new_from_icon_name("object-select-symbolic", Gtk.IconSize.MENU), True, True, 0)
+            ring.get_children()[0].set_pixel_size(12)
+        label = make_label(text, "text", wrap=True)
+        if done:
+            label.set_markup(f"<s>{GLib.markup_escape_text(text)}</s>")
+        box = Gtk.Box(spacing=12)
+        box.add(ring)
+        box.pack_start(label, True, True, 0)
+        row = make_button(box, lambda: self.service.set_done(todo, not done), "row", *(["done"] if done else []))
+        row.get_accessible().set_name(("Done: " if done else "To do: ") + text)
+        return row
+
+    # Placing and drawing
+
+    def _place(self):
+        if self.wayland:
+            GtkLayerShell.init_for_window(self)
+            GtkLayerShell.set_namespace(self, "fling-notch")
+            GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY)
+            GtkLayerShell.set_anchor(self, GtkLayerShell.Edge.TOP, True)
+            # Lie over the desktop's own bar instead of below it.
+            GtkLayerShell.set_exclusive_zone(self, -1)
+            self.backstop = self._build_backstop()
+        else:
+            self.set_resizable(False)
+            self.set_type_hint(Gdk.WindowTypeHint.DOCK)
+            self.set_keep_above(True)
+            self.stick()
+            self.set_skip_taskbar_hint(True)
+            self.set_accept_focus(True)
+            self.get_screen().connect("monitors-changed", lambda *_: self._morph(False))
+
+    def _build_backstop(self):
+        """An invisible sheet under the open panel; clicking it closes the panel."""
+        sheet = Gtk.Window(app_paintable=True)
+        sheet.set_visual(self.get_visual())
+        GtkLayerShell.init_for_window(sheet)
+        GtkLayerShell.set_namespace(sheet, "fling-notch-backstop")
+        GtkLayerShell.set_layer(sheet, GtkLayerShell.Layer.TOP)
+        for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM,
+                     GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT):
+            GtkLayerShell.set_anchor(sheet, edge, True)
+        GtkLayerShell.set_exclusive_zone(sheet, -1)
+        sheet.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+        sheet.connect("button-press-event", lambda *_: self.close_panel())
+        return sheet
+
+    def _keyboard(self, wanted):
+        """Only the open panel may take the keyboard from other windows."""
+        if self.wayland:
+            mode = GtkLayerShell.KeyboardMode
+            GtkLayerShell.set_keyboard_mode(self, mode.EXCLUSIVE if wanted else mode.NONE)
+            self.backstop.set_visible(wanted)
+        elif wanted:
+            self.present_with_time(Gtk.get_current_event_time())
+            window = self.get_window()
+            # Docks do not get focus from most window managers, so grab it.
+            Gdk.Display.get_default().get_default_seat().grab(
+                window, Gdk.SeatCapabilities.ALL, True, None, None, None)
+        else:
+            Gdk.Display.get_default().get_default_seat().ungrab()
+
+    def _monitor(self):
+        display = Gdk.Display.get_default()
+        return (display.get_primary_monitor() or display.get_monitor(0)).get_geometry()
+
+    def _target(self):
+        widget = self.shapes[self.shape]
+        if self.shape == "pill":
+            return widget.get_preferred_width()[1], 32
+        width = min(OPEN_WIDTH, self._monitor().width)
+        # GTK overestimates a scrolled list of wrapped text, so measure it here.
+        content = self.list.get_preferred_height_for_width(width - 2 * PANEL_MARGIN)[1]
+        self.scroll.set_size_request(-1, min(content, LIST_HEIGHT))
+        return width, widget.get_preferred_height_for_width(width)[1]
+
+    def _morph(self, animate=True):
+        target = self._target()
+        if self.morph_id:
+            self.remove_tick_callback(self.morph_id)
+            self.morph_id = 0
+        self.stack.set_visible_child_name(self.shape)
+        self.stack.set_size_request(*target)
+        smooth = Gtk.Settings.get_default().get_property("gtk-enable-animations")
+        if not animate or not smooth or self.size is None:
+            self._resize(target)
+            return
+        start, began = self.size, time.monotonic()
+
+        def step(*_):
+            t = min(1, (time.monotonic() - began) * 1000 / MORPH_MS)
+            eased = 1 - (1 - t) ** 3
+            self._resize(tuple(a + (b - a) * eased for a, b in zip(start, target)))
+            if t < 1:
+                return GLib.SOURCE_CONTINUE
+            self.morph_id = 0
+            return GLib.SOURCE_REMOVE
+
+        self.morph_id = self.add_tick_callback(step)
+
+    def _resize(self, size):
+        self.size = size
+        width, height = (math.ceil(v) for v in size)
+        gap = 5 if THEMES[self.settings.theme][1] else 0
+        self.canvas.set_size_request(width, height)
+        self.canvas.move(self.stack, (width - self.stack.get_size_request()[0]) // 2, 0)
+        self.resize(width, height)
+        if self.wayland:
+            # Layer-shell takes the window's size from its size request.
+            self.set_size_request(width, height)
+            GtkLayerShell.set_margin(self, GtkLayerShell.Edge.TOP, gap)
+        else:
+            area = self._monitor()
+            self.move(area.x + (area.width - width) // 2, area.y + gap)
+        self.queue_draw()
+
+    def _draw(self, _widget, cr):
+        width, height = self.get_allocated_width(), self.get_allocated_height()
+        _, floating, top, bottom, *_rest = THEMES[self.settings.theme]
+        cr.set_operator(cairo.Operator.SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.paint()
+        cr.set_operator(cairo.Operator.OVER)
+        radius = 16 if self.shape == "pill" else 24
+        if self.see_through:
+            rounded(cr, 0, 0, width, height, radius if floating else 0, radius)
+        else:
+            cr.rectangle(0, 0, width, height)
+        shade = cairo.LinearGradient(0, 0, 0, height)
+        for stop, color in ((0, rgba(top)), (1, rgba(bottom))):
+            shade.add_color_stop_rgba(stop, color.red, color.green, color.blue, color.alpha if self.see_through else 1)
+        cr.set_source(shade)
+        cr.fill()
+        if self.settings.theme in ("glass", "frost") and self.see_through:
+            rounded(cr, 0.5, 0.5, width - 1, height - 1, radius, radius)
+            cr.set_source_rgba(1, 1, 1, 0.16 if self.settings.theme == "glass" else 0.85)
+            cr.set_line_width(1)
+            cr.stroke()
+        return False
+
+    # Behaviour
+
+    def set_theme(self, theme, save=True):
+        if save:
+            self.settings.save(theme)
+        self.css.load_from_data(css_for(theme))
+        for name, swatch in self.swatches.items():
+            if name == theme:
+                swatch.set_state_flags(Gtk.StateFlags.CHECKED, False)
+            else:
+                swatch.unset_state_flags(Gtk.StateFlags.CHECKED)
+        if self.size:
+            self._morph(False)
+
+    def _tick(self):
+        now = GLib.DateTime.new_now_local()
+        clock = now.format("%b %-d  %H:%M")
+        self.time.set_text(clock)
+        self.big_time.set_text(clock)
+        GLib.timeout_add(int((60 - now.get_seconds()) * 1000) + 50, self._tick)
+        if self.size and self.shape == "pill":
+            self._morph()
+        return GLib.SOURCE_REMOVE
+
+    def set_todos(self, todos):
+        self.todos = todos
+        self._refresh_list()
+        self._morph()
+
+    def _refresh_list(self):
+        todos = self.todos or []
+        following = next((text for _, text, done in todos if not done), None)
+        self.next.set_text(following or "")
+        self.next.set_visible(bool(following))
+        self.dot.set_visible(bool(following))
+        for row in self.list.get_children():
+            row.destroy()
+        for todo in todos:
+            self.list.add(self._build_row(*todo))
+        self.list.show_all()
+        self.scroll.set_visible(bool(todos))
+        self.message.set_visible(not todos)
+        self.entry.set_visible(self.todos is not None)
+        self.message.set_text(
+            "Fling is not running. Start it with: fling install" if self.todos is None
+            else "Nothing to do. Type above, or add one on your phone.")
+
+    def _submit(self):
+        text = self.entry.get_text().strip()
+        if text:
+            # Keep what was typed until it is safely stored.
+            self.service.add(text, lambda: self.entry.set_text(""))
+
+    def show_files(self, paths):
+        if not paths:
+            return
+        self.files = paths
+        one = len(paths) == 1
+        self.files_title.set_text("From your phone" if one else f"{len(paths)} files from your phone")
+        self.files_name.set_text(os.path.basename(paths[0] if one else os.path.dirname(paths[0])))
+        self.preview.set_from_icon_name("folder-download-symbolic", Gtk.IconSize.DIALOG)
+        if paths[0].lower().endswith(PICTURES):
+            try:
+                self.preview.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(paths[0], 44, 44, True))
+            except GLib.Error:
+                pass  # Not a picture after all; the icon stays.
+        if self.shape == "panel":
+            return
+        self.shape = "files"
+        self._morph()
+        self._stop_files_timer()
+        self.files_id = GLib.timeout_add(FILES_MS, self._hide_files)
+
+    def _hide_files(self):
+        x, y = self.get_window().get_device_position(
+            Gdk.Display.get_default().get_default_seat().get_pointer())[1:3]
+        if 0 <= x < self.size[0] and 0 <= y < self.size[1] and not self.wayland:
+            return GLib.SOURCE_CONTINUE
+        self.files_id = 0
+        self.shape = "pill"
+        self._morph()
+        return GLib.SOURCE_REMOVE
+
+    def _stop_files_timer(self):
+        if self.files_id:
+            GLib.source_remove(self.files_id)
+            self.files_id = 0
+
+    def _open_files(self, folder):
+        path = self.files[0]
+        target = os.path.dirname(path) if folder or len(self.files) > 1 else path
+        try:
+            Gio.AppInfo.launch_default_for_uri(GLib.filename_to_uri(target), None)
+        except GLib.Error as e:
+            print(f"fling-notch: could not open {target}: {e.message}", file=sys.stderr)
+        self._stop_files_timer()
+        self.shape = "pill"
+        self._morph()
+
+    def open_panel(self):
+        if self.shape == "panel":
+            return
+        self._stop_files_timer()
+        self.shape = "panel"
+        self._morph()
+        self._keyboard(True)
+        if self.entry.get_visible():
+            self.entry.grab_focus()
+
+    def close_panel(self):
+        if self.shape != "panel":
+            return
+        self.shape = "pill"
+        self.set_focus(None)
+        self._keyboard(False)
+        self._morph()
+
+    def _focus_in(self, *_args):
+        if self.blur_id:
+            GLib.source_remove(self.blur_id)
+            self.blur_id = 0
+        return False
+
+    def _focus_out(self, *_args):
+        # Wayland may take focus away and return it at once when the panel
+        # opens, so only a loss that lasts counts as clicking elsewhere.
+        def lost():
+            self.blur_id = 0
+            self.close_panel()
+            return GLib.SOURCE_REMOVE
+
+        if self.blur_id:
+            GLib.source_remove(self.blur_id)
+        self.blur_id = GLib.timeout_add(120, lost)
+        return False
+
+    def toggle(self):
+        if self.shape == "panel":
+            self.close_panel()
+        else:
+            self.open_panel()
+
+    def _key(self, _widget, event):
+        if event.keyval == Gdk.KEY_Escape and self.shape == "panel":
+            self.close_panel()
+            return True
+        # On-screen keyboards have layouts that GTK's own Enter binding misses.
+        if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and self.entry.is_focus():
+            self._submit()
+            return True
+        return False
+
+    def _pressed(self, _widget, event):
+        # During the X11 grab, clicks elsewhere arrive here with outside coordinates.
+        x, y = event.x_root, event.y_root
+        left, top = self.get_position()
+        inside = left <= x < left + self.size[0] and top <= y < top + self.size[1]
+        if not self.wayland and self.shape == "panel" and not inside:
+            self.close_panel()
+            return True
+        return False
+
+
+class App(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+        self.notch = None
+
+    def do_command_line(self, command):
+        if self.notch is None:
+            self.notch = Notch(self)
+        if "--toggle" in command.get_arguments():
+            self.notch.toggle()
+        return 0
+
+
+def main():
+    if "--help" in sys.argv or "-h" in sys.argv:
+        print(__doc__.strip())
+        return 0
+    if not Gtk.init_check()[0]:
+        print("fling-notch: no graphical session found", file=sys.stderr)
+        return 1
+    if "Wayland" in type(Gdk.Display.get_default()).__name__:
+        if "GNOME" in os.environ.get("XDG_CURRENT_DESKTOP", ""):
+            print("fling-notch: on GNOME, use the Fling Notch extension instead", file=sys.stderr)
+            return 1
+        if GtkLayerShell is None:
+            print("fling-notch: install gtk-layer-shell first", file=sys.stderr)
+            return 1
+        if not GtkLayerShell.is_supported():
+            print("fling-notch: this desktop does not support layer-shell", file=sys.stderr)
+            return 1
+    return App().run(sys.argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
