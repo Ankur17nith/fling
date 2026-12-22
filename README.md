@@ -127,3 +127,7 @@ FLING_BIN="$PWD/../linux/fling" ./gradlew testDebugUnitTest
 - [ ] Music controls in the notch
 - [ ] Phone notifications in the notch, with an on/off switch
 - [ ] The notch on KDE, Hyprland and other desktops
+
+## Licence
+
+Fling is free to use, change and share under the [MIT Licence](LICENSE).
