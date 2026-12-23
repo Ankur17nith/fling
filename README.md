@@ -4,7 +4,7 @@
 
 # Fling
 
-**Pick photos and videos on your Android phone and they land on your Linux laptop. Keep one to-do list on both.**
+**Send photos, videos, files and text between your Android phone and your Linux laptop, both ways. Keep one to-do list on both.**
 
 [![Build](https://github.com/Ankur17nith/fling/actions/workflows/build.yml/badge.svg)](https://github.com/Ankur17nith/fling/actions/workflows/build.yml)
 
@@ -18,11 +18,13 @@
 - **Send from Google Photos.** Also those that are only backed up online, when the phone has internet.
 - **Send from other apps.** Use Share → Send to laptop.
 - **Send any file.** Pick documents, music or archives with Files.
+- **Send from the laptop to the phone.** Use the notch, the right-click menu of your file manager, or the terminal. Photos and videos land in the phone's gallery, other files in its downloads.
+- **Send text both ways.** Links, codes, addresses or notes: copy them on the other side with one tap, or open a link at once.
 - **Share one to-do list.** Write a to-do on the phone in class, and tick it off in the notch on your laptop.
 - **Read phone notifications** in the notch, with a switch to turn them off at any time.
 - **Control your music** from the notch.
 - **See your LeetCode and Codeforces stats** in the notch.
-- **Stay local.** Files, to-dos and notifications travel straight over your Wi-Fi or hotspot. No account, no cloud.
+- **Stay local.** Files, texts, to-dos and notifications travel straight over your Wi-Fi or hotspot. No account, no cloud.
 
 It needs Android 7 or newer and a Linux desktop on x86-64 or ARM64. It does not depend on a particular distribution or desktop environment.
 
@@ -36,11 +38,11 @@ The notch hangs from the top edge of the screen, like the one of a phone. Closed
 
 - **To-do:** type and press Enter to add one, click one to tick it off. **Super+T** opens this page at once.
 - **Music:** play, pause, skip, or click the bar to jump within the song. It works with Spotify, YouTube in a browser, and most other players.
-- **Phone:** your phone's notifications, with a switch to turn them off.
+- **Phone:** type a text and press Enter to send it, or press **Send files**. The last text from your phone and its notifications are below, with a switch to turn the notifications off.
 - **Code:** your LeetCode and Codeforces solved problems, streak and rating. Click a card to open your profile.
 - **Settings:** the theme. Glass (clear and dark) and Frost (clear and light) let your wallpaper show through, open or closed. Ink, Paper and Dusk are solid.
 
-Photos and new notifications from your phone pop up in the notch for a few seconds.
+Photos, texts and new notifications from your phone pop up in the notch for a few seconds.
 
 On GNOME 46 to 51 the notch takes the place of the clock, and Settings has a button for the usual calendar. On other desktops it is a separate window at the top of the screen.
 
@@ -70,6 +72,10 @@ Install `fling.apk`, tap **Pair**, and scan the code. Without a camera, use **Pa
 
 Choose photos and videos and press **Send**. They arrive in `Downloads/Fling`. Tap **To-do** in the app for the list, or long-press the app's icon and choose **New to-do**.
 
+To send text, tap **Text** in the app, or select text in any app and use Share → Send to laptop.
+
+The phone also stays ready to receive from the laptop, and shows a quiet notification while it does. Turn off **Receive from laptop** in the app to stop that. Many phones, such as Xiaomi, stop apps in the background: in the phone's settings, allow **Autostart** for Fling and set its battery use to **No restrictions**.
+
 ### 4. Add the notch
 
 In the folder with the downloaded files, or in a copy of this repository:
@@ -87,6 +93,22 @@ sh notch/install.sh
 ```
 
 Sway and Hyprland do not start programs from the autostart folder, so start `~/.local/bin/fling-notch` in their config. For blur behind the glass on Hyprland, add a layer rule for the namespace `fling-notch`.
+
+### Send from the laptop
+
+- **In the notch:** open **Phone** and press **Send files**, or type a text and press Enter.
+- **In the file manager:** right-click the files and choose **Send to phone**. In Files, Nemo and Caja it is under **Scripts**. `fling install` adds this for the file managers it finds.
+- **In a terminal:**
+
+```bash
+fling send photo.jpg notes.pdf
+```
+
+```bash
+fling text "See you at 5"
+```
+
+If the phone is not connected, they wait until you open Fling there. They are forgotten when the laptop program stops.
 
 ### 5. Add your coding stats
 
@@ -121,6 +143,9 @@ The **Phone notifications** switch then appears in the notch. On Android 12 and 
 |---|---|
 | `fling install` | Start now and at every login |
 | `fling pair` | Show the QR code for pairing |
+| `fling send FILES` | Send files to the phone |
+| `fling send --cancel` | Stop what is waiting for the phone |
+| `fling text TEXT` | Send text to the phone; without TEXT, send what is piped in |
 | `fling run` | Receive files in this terminal |
 | `fling dir [PATH]` | Show or change where files are saved |
 | `fling stats` | Show your LeetCode and Codeforces stats |
@@ -144,6 +169,8 @@ sequenceDiagram
     L->>L: Save it and show a notification
 ```
 
+To receive, the phone keeps a connection to the laptop open and asks what is waiting. So the phone always starts the connection, and nothing on it can be reached from the network. With several phones paired, the first one that is connected takes the files.
+
 The phone and the laptop each keep the whole to-do list, so both work offline. The phone syncs when you open the list or change something, and about every 15 minutes in the background. If both changed the same to-do, the newer change wins. Ticked to-dos disappear the next day.
 
 The phone sends its current notifications whenever they change. Clearing one in the notch does not clear it on the phone. Silent notifications, music players and downloads are left out. With the notch's switch off, the phone still sends them, but the laptop shows nothing. The switch in the app stops the sending.
@@ -158,6 +185,7 @@ If the laptop's address changes, the phone asks the local network for it and che
 
 - The phone sends only to the laptop whose certificate was in the QR code.
 - The laptop accepts files, to-dos and notifications only from phones that have the secret in that code, so **keep the code private**.
+- Sent files stay where they are on the laptop; Fling keeps no copy. Texts are kept in memory only, except that a text from the phone is saved as a file when there is no notch to show it.
 - Received files never replace existing ones, and are never opened automatically. An interrupted transfer leaves no half file.
 - Notifications can hold private messages and codes. The laptop keeps them in memory only and never writes them to disk. Anyone who can see your screen can read them, so use the switch before you present.
 - The pairing secret is left out of Android backups.
@@ -167,6 +195,10 @@ If the laptop's address changes, the phone asks the local network for it and che
 **The phone cannot reach the laptop.** Both must be on the same network. Some college, office and guest networks block devices from talking to each other. Use your phone's hotspot there.
 
 **It still cannot reach it.** Allow TCP and UDP port 47823 in your firewall.
+
+**Files from the laptop do not arrive.** Open Fling on the phone; that connects it again. If it helps only for a while, the phone stops apps in the background: allow **Autostart** and set the battery use to **No restrictions** (Xiaomi) or **Unrestricted**.
+
+**Send to phone is missing from the right-click menu.** Run `fling install` again, and restart the file manager. In Files, look under **Scripts**. It takes files, not folders.
 
 **A to-do from the notch is not on the phone yet.** The phone starts every sync. Open the to-do list on the phone to sync at once.
 
@@ -226,6 +258,8 @@ FLING_BIN="$PWD/../linux/fling" ./gradlew testDebugUnitTest
 - [x] LeetCode and Codeforces stats in the notch
 - [x] Music controls in the notch
 - [x] Phone notifications in the notch, with an on/off switch
+- [x] Send files from the laptop to the phone
+- [x] Send text both ways
 
 ## Licence
 
