@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -55,6 +56,36 @@ func TestNewestChangeWins(t *testing.T) {
 	s.setDone(item.ID, false)
 	if s.all()[0].Done || !s.all()[0].newerThan(ahead) {
 		t.Fatal("the laptop could not undo it")
+	}
+}
+
+func TestDeletedStaysDeleted(t *testing.T) {
+	s := testTodos(t)
+	item, _ := s.add("secret plan")
+	s.add("other")
+	if err := s.remove(item.ID); err != nil {
+		t.Fatal(err)
+	}
+	// The phone had not heard of it, and changed the to-do later.
+	late := item
+	late.Done, late.Updated = true, item.Updated+time.Hour.Milliseconds()
+	s.apply([]Todo{late})
+	if got := s.today(); len(got) != 1 || got[0].Text != "other" {
+		t.Fatal(got)
+	}
+	if s.remove(item.ID) == nil || s.setDone(item.ID, false) == nil {
+		t.Fatal("a deleted to-do could be changed")
+	}
+	// The phone still hears about it, but the text is gone.
+	saved, _ := os.ReadFile(s.path)
+	if got := s.all(); len(got) != 2 || !got[0].Deleted || !got[0].valid() || bytes.Contains(saved, []byte("secret")) {
+		t.Fatal(got)
+	}
+	// Forgotten in the end.
+	s.now = func() time.Time { return time.UnixMilli(late.Updated).Add(2 * keepDoneFor) }
+	s.add("new")
+	if got := s.all(); len(got) != 2 {
+		t.Fatal(got)
 	}
 }
 

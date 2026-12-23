@@ -21,6 +21,7 @@ const busXML = `<node>
     <method name="GetTodos"><arg name="todos" type="a(ssb)" direction="out"/></method>
     <method name="AddTodo"><arg name="text" type="s" direction="in"/></method>
     <method name="SetDone"><arg name="id" type="s" direction="in"/><arg name="done" type="b" direction="in"/></method>
+    <method name="DeleteTodo"><arg name="id" type="s" direction="in"/></method>
     <method name="GetStats"><arg name="cards" type="a(ssass)" direction="out"/></method>
     <method name="RefreshStats"/>
     <method name="GetNotifications">
@@ -85,6 +86,10 @@ func (b busObject) AddTodo(text string) *dbus.Error {
 
 func (b busObject) SetDone(id string, done bool) *dbus.Error {
 	return busError(b.todos.setDone(id, done))
+}
+
+func (b busObject) DeleteTodo(id string) *dbus.Error {
+	return busError(b.todos.remove(id))
 }
 
 func (b busObject) GetStats() ([]statsCard, *dbus.Error) { return b.stats.all(), nil }

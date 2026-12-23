@@ -28,6 +28,8 @@ type Todo struct {
 	Done    bool   `json:"done"`
 	Created int64  `json:"created"`
 	Updated int64  `json:"updated"`
+	// A deleted item stays without its text, so the phone learns about it.
+	Deleted bool `json:"deleted,omitempty"`
 }
 
 var todoID = regexp.MustCompile(`^[0-9a-f-]{8,64}$`)
@@ -37,7 +39,12 @@ func (t Todo) valid() bool {
 		utf8.RuneCountInString(t.Text) <= maxTodoLength && t.Created > 0 && t.Updated > 0
 }
 
+// newerThan tells which change wins. Deleting always does, so an item cannot
+// come back from a device that had not heard of it yet.
 func (t Todo) newerThan(o Todo) bool {
+	if t.Deleted != o.Deleted {
+		return t.Deleted
+	}
 	return t.Updated > o.Updated || t.Updated == o.Updated && t.Done && !o.Done
 }
 
@@ -103,6 +110,9 @@ func (s *todoStore) today() []Todo {
 	midnight := time.Date(y, m, d, 0, 0, 0, 0, s.now().Location()).UnixMilli()
 	var open, done []Todo
 	for _, t := range s.all() {
+		if t.Deleted {
+			continue
+		}
 		if !t.Done {
 			open = append(open, t)
 		} else if t.Updated >= midnight {
@@ -129,7 +139,7 @@ func (s *todoStore) setDone(id string, done bool) error {
 	s.mu.Lock()
 	t, ok := s.items[id]
 	s.mu.Unlock()
-	if !ok {
+	if !ok || t.Deleted {
 		return errors.New("no such to-do")
 	}
 	if t.Done == done {
@@ -137,6 +147,20 @@ func (s *todoStore) setDone(id string, done bool) error {
 	}
 	t.Done = done
 	// Later than the change it replaces, even if the phone's clock runs ahead.
+	t.Updated = max(s.now().UnixMilli(), t.Updated+1)
+	return s.apply([]Todo{t})
+}
+
+func (s *todoStore) remove(id string) error {
+	s.mu.Lock()
+	t, ok := s.items[id]
+	s.mu.Unlock()
+	if !ok || t.Deleted {
+		return errors.New("no such to-do")
+	}
+	// An older Fling on the phone does not know Deleted. It shows this as done,
+	// and hides it the next day.
+	t.Text, t.Done, t.Deleted = "Deleted", true, true
 	t.Updated = max(s.now().UnixMilli(), t.Updated+1)
 	return s.apply([]Todo{t})
 }
