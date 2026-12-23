@@ -15,6 +15,8 @@ class TodoSyncJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val laptop = Laptop.load(this) ?: return false
         PhoneNotifications.resend()
+        // In case the phone stopped it.
+        ReceiveService.update(this)
         thread {
             try {
                 // On mobile data alone the laptop cannot be near, so do not try.

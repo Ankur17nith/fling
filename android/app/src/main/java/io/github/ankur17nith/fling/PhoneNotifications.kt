@@ -166,8 +166,8 @@ class PhoneNotifications : NotificationListenerService() {
             }
         }
 
-        /** Tells the laptop which phone a list belongs to. */
-        private fun phoneId(context: Context): String {
+        /** Tells the laptop which phone this is. */
+        @Synchronized fun phoneId(context: Context): String {
             prefs(context).getString("phone", null)?.let { return it }
             return UUID.randomUUID().toString().also { prefs(context).edit { putString("phone", it) } }
         }
