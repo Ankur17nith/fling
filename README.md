@@ -4,18 +4,18 @@
 
 # Fling
 
-**Hold a photo on your Android phone and it lands on your Linux laptop. Keep one to-do list on both.**
+**Pick photos and videos on your Android phone and they land on your Linux laptop. Keep one to-do list on both.**
 
 [![Build](https://github.com/Ankur17nith/fling/actions/workflows/build.yml/badge.svg)](https://github.com/Ankur17nith/fling/actions/workflows/build.yml)
 
-<img src="docs/screens.png" width="760" alt="Holding a photo to send it, several photos selected, and the dark theme">
+<img src="docs/screens.png" width="760" alt="The app's gallery, three photos and videos chosen to send, and the dark theme">
 
 </div>
 
 ## What it does
 
-- **Hold to send.** Hold a photo or video for 4 seconds. When the ring closes, it is on its way.
-- **Send many at once.** Tap to select, then hold any photo or press Send.
+- **Choose and send.** Tap as many photos and videos as you like, then press Send. Tap **Gallery** to see only one album or only videos.
+- **Send from Google Photos.** Also those that are only backed up online, when the phone has internet.
 - **Send from other apps.** Use Share → Send to laptop.
 - **Send any file.** Pick documents, music or archives with Files.
 - **Share one to-do list.** Write a to-do on the phone in class, and tick it off in the notch on your laptop.
@@ -32,7 +32,7 @@ It needs Android 7 or newer and a Linux desktop on x86-64 or ARM64. It does not 
 
 The notch hangs from the top edge of the screen, like the one of a phone. Closed, it shows the time and how many to-dos are left. While music plays, it shows the album cover and moving bars.
 
-**Click it to open it.** Pick an option, and only that page is shown:
+**Click it to open it.** The very top edge of the screen works too. Pick an option, and only that page is shown:
 
 - **To-do:** type and press Enter to add one, click one to tick it off. **Super+T** opens this page at once.
 - **Music:** play, pause, skip, or click the bar to jump within the song. It works with Spotify, YouTube in a browser, and most other players.
@@ -68,7 +68,7 @@ install -Dm755 fling-linux-amd64 ~/.local/bin/fling
 
 Install `fling.apk`, tap **Pair**, and scan the code. Without a camera, use **Paste link** instead.
 
-Files arrive in `Downloads/Fling`. Tap **To-do** in the app for the list, or hold the app's icon and choose **New to-do**.
+Choose photos and videos and press **Send**. They arrive in `Downloads/Fling`. Tap **To-do** in the app for the list, or long-press the app's icon and choose **New to-do**.
 
 ### 4. Add the notch
 
@@ -138,7 +138,7 @@ sequenceDiagram
     participant L as Laptop
     participant P as Phone
     L->>P: QR code: address, certificate fingerprint, secret
-    Note over P: Hold for 4 seconds
+    Note over P: Choose and press Send
     P->>L: Check the certificate, then show the secret
     P->>L: Send the file over TLS
     L->>L: Save it and show a notification
@@ -184,7 +184,9 @@ If the laptop's address changes, the phone asks the local network for it and che
 
 **No notification on the laptop.** With the notch, files show up there instead. Without it, install `notify-send`, usually packaged as `libnotify` or `libnotify-bin`. Files arrive without it too.
 
-**Why can't I hold a photo inside WhatsApp or Instagram?** Android does not let one app read a long press, or the file under it, in another app. Use Share there.
+**The app does not show all my photos.** You may have allowed only some. Tap the line above the photos, or allow all photos and videos for Fling in the phone's settings. Photos that are only in Google Photos appear under **Google Photos**.
+
+**How do I send from WhatsApp or Instagram?** Open the photo there and use Share → Send to laptop.
 
 ## Build from source
 
@@ -218,7 +220,7 @@ FLING_BIN="$PWD/../linux/fling" ./gradlew testDebugUnitTest
 
 ## Roadmap
 
-- [x] Hold to send, share menu, file picker
+- [x] Choose and send, Google Photos, share menu, file picker
 - [x] Animated notch with themes, on GNOME and other desktops
 - [x] To-do list that syncs with the phone
 - [x] LeetCode and Codeforces stats in the notch
