@@ -97,7 +97,7 @@ button, entry {{ background: none; border: none; box-shadow: none; outline: none
 .play:hover, .play:focus {{ background: {spark}; }}
 .play:hover *, .play:focus * {{ color: #ffffff; }}
 .strong {{ font-weight: 700; }}
-.muted, .muted label {{ color: {muted}; }}
+.muted, .muted label, .muted image {{ color: {muted}; }}
 .action {{ padding: 6px 12px; border-radius: 99px; background: {soft}; }}
 .action:hover, .action:focus {{ background: {hover}; }}
 .card {{ padding: 10px 14px; border-radius: 14px; background: {soft}; }}
@@ -253,6 +253,9 @@ class Service:
 
     def set_done(self, todo, done):
         self._call("SetDone", GLib.Variant("(sb)", (todo, done)), lambda _: None)
+
+    def delete(self, todo):
+        self._call("DeleteTodo", GLib.Variant("(s)", (todo,)), lambda _: None)
 
     def _call(self, method, args, then):
         def finish(bus, result):
@@ -711,7 +714,14 @@ class Notch(Gtk.ApplicationWindow):
         box.pack_start(label, True, True, 0)
         row = make_button(box, lambda: self.service.set_done(todo, not done), "row", *(["done"] if done else []))
         row.get_accessible().set_name(("Done: " if done else "To do: ") + text)
-        return row
+        icon = Gtk.Image.new_from_icon_name("window-close-symbolic", Gtk.IconSize.MENU)
+        icon.set_pixel_size(12)
+        delete = make_button(icon, lambda: self.service.delete(todo), "control", "clear", "muted")
+        delete.get_accessible().set_name(f"Delete {text}")
+        line = Gtk.Box(spacing=4, margin_end=12)
+        line.pack_start(row, True, True, 0)
+        line.add(delete)
+        return line
 
     def _build_card(self, site, headline, lines, url):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
