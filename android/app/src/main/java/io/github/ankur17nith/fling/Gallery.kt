@@ -13,16 +13,21 @@ import coil.load
 import java.text.DateFormat
 import java.util.Date
 
-data class Media(val uri: Uri, val isVideo: Boolean, val addedAt: Long)
+data class Media(val uri: Uri, val isVideo: Boolean, val addedAt: Long, val albumId: String?, val album: String?)
 
 fun loadMedia(context: Context): List<Media> {
     fun query(collection: Uri, isVideo: Boolean): List<Media> {
-        val columns = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DATE_ADDED)
+        // Videos use the same column names for albums as photos.
+        val columns = arrayOf(
+            MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DATE_ADDED,
+            MediaStore.Images.Media.BUCKET_ID, MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
+        )
         val out = ArrayList<Media>()
         try {
             context.contentResolver.query(collection, columns, null, null, null)?.use { c ->
                 while (c.moveToNext()) {
-                    out += Media(ContentUris.withAppendedId(collection, c.getLong(0)), isVideo, c.getLong(1))
+                    val uri = ContentUris.withAppendedId(collection, c.getLong(0))
+                    out += Media(uri, isVideo, c.getLong(1), c.getString(2), c.getString(3))
                 }
             }
         } catch (_: SecurityException) {
@@ -34,27 +39,54 @@ fun loadMedia(context: Context): List<Media> {
         query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true)).sortedByDescending { it.addedAt }
 }
 
+/** What the grid shows: everything, all videos, or one album. */
+sealed interface Shelf {
+    data object All : Shelf
+    data object Videos : Shelf
+    data class Album(val id: String, val name: String) : Shelf
+
+    operator fun contains(media: Media) = when (this) {
+        All -> true
+        Videos -> media.isVideo
+        is Album -> media.albumId == id
+    }
+}
+
+/** The albums on the phone, the one with the newest photo or video first. */
+fun albumsOf(media: List<Media>) = media
+    .mapNotNull { m -> m.albumId?.let { Shelf.Album(it, m.album ?: return@mapNotNull null) } }
+    .distinctBy { it.id }
+
 class GalleryAdapter(
     context: Context,
     private val onSelectionChanged: (Int) -> Unit,
     private val onSend: (List<Uri>) -> Unit,
 ) : RecyclerView.Adapter<GalleryAdapter.Holder>() {
 
-    class Holder(val tile: HoldTile) : RecyclerView.ViewHolder(tile)
+    class Holder(val tile: MediaTile) : RecyclerView.ViewHolder(tile)
 
     private val images = ImageLoader.Builder(context)
         .components { add(VideoFrameDecoder.Factory()) }
         .crossfade(true)
         .build()
+    private var all = emptyList<Media>()
     private var items = emptyList<Media>()
+    private var filter: (Media) -> Boolean = { true }
     private val selected = LinkedHashSet<Uri>()
 
     fun submit(media: List<Media>) {
-        if (media == items) return
-        items = media
+        if (media == all) return
+        all = media
         selected.retainAll(media.mapTo(HashSet()) { it.uri })
-        notifyDataSetChanged()
+        show(filter)
         onSelectionChanged(selected.size)
+    }
+
+    /** Shows only some. What was chosen elsewhere stays chosen. */
+    fun show(filter: (Media) -> Boolean) {
+        this.filter = filter
+        items = all.filter(filter)
+        notifyDataSetChanged()
     }
 
     fun clearSelection() {
@@ -70,7 +102,7 @@ class GalleryAdapter(
     override fun getItemCount() = items.size
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Holder(
-        HoldTile(parent.context).apply {
+        MediaTile(parent.context).apply {
             val gap = resources.displayMetrics.density.toInt()
             layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 .apply { setMargins(gap, gap, gap, gap) }
@@ -91,7 +123,6 @@ class GalleryAdapter(
             tile.invalidate()
             onSelectionChanged(selected.size)
         }
-        tile.onHeld = { onSend((selected + item.uri).toList()) }
     }
 
     override fun onViewRecycled(holder: Holder) = holder.tile.dispose()

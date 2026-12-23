@@ -19,8 +19,11 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -43,9 +46,18 @@ class MainActivity : AppCompatActivity() {
     private val emptyText by lazy { findViewById<TextView>(R.id.empty_text) }
     private val notifications by lazy { findViewById<MaterialSwitch>(R.id.notifications) }
     private val allow by lazy { findViewById<Button>(R.id.allow) }
+    private val gallery by lazy { findViewById<Button>(R.id.gallery) }
+    private val photos by lazy { findViewById<View>(R.id.photos) }
+    private val limited by lazy { findViewById<View>(R.id.limited) }
+    private var media = emptyList<Media>()
+    private var shelf: Shelf = Shelf.All
 
     private val scan = registerForActivityResult(ScanContract()) { it.contents?.let(::offerPairing) }
     private val pick = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
+        if (it.isNotEmpty()) send(it)
+    }
+    private val pickFromPhotos = registerForActivityResult(PickFromPhotos()) { if (it.isNotEmpty()) send(it) }
+    private val pickMedia = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) {
         if (it.isNotEmpty()) send(it)
     }
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -81,6 +93,9 @@ class MainActivity : AppCompatActivity() {
 
         sendButton.setOnClickListener { adapter.sendSelected() }
         allow.setOnClickListener { askPhotos.launch(photoPermissions()) }
+        gallery.setOnClickListener { if (canReadPhotos()) chooseShelf() else askPhotos.launch(photoPermissions()) }
+        photos.setOnClickListener { openGooglePhotos() }
+        limited.setOnClickListener { askPhotos.launch(photoPermissions()) }
         findViewById<View>(R.id.files).setOnClickListener { pick.launch(arrayOf("*/*")) }
         findViewById<View>(R.id.pair).setOnClickListener { showPairing() }
         findViewById<View>(R.id.todo).setOnClickListener { startActivity(Intent(this, TodoActivity::class.java)) }
@@ -97,6 +112,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         showLaptop()
+        photos.isVisible = PickFromPhotos.isInstalled(this)
         refresh()
     }
 
@@ -151,20 +167,55 @@ class MainActivity : AppCompatActivity() {
     )
 
     private fun refresh() {
+        limited.isVisible = canReadPhotos() && !hasFullAccess()
         if (!canReadPhotos()) {
-            adapter.submit(emptyList())
+            media = emptyList()
+            adapter.submit(media)
             showEmpty(R.string.need_photos, R.string.allow)
             return
         }
         thread {
-            val media = loadMedia(this)
+            val found = loadMedia(this)
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
+                media = found
                 adapter.submit(media)
+                // The album may be gone, or its last photo deleted.
+                if (media.none { it in shelf }) show(Shelf.All)
                 if (media.isEmpty()) showEmpty(R.string.no_photos, R.string.more_photos) else empty.isVisible = false
                 allow.isVisible = !hasFullAccess()
             }
         }
+    }
+
+    private fun chooseShelf() {
+        val shelves = listOf(Shelf.All, Shelf.Videos) + albumsOf(media)
+        PopupMenu(this, gallery).apply {
+            shelves.forEachIndexed { i, shelf ->
+                menu.add(0, i, i, getString(R.string.shelf_count, nameOf(shelf), media.count { it in shelf }))
+            }
+            setOnMenuItemClickListener { show(shelves[it.itemId]); true }
+        }.show()
+    }
+
+    private fun show(shelf: Shelf) {
+        this.shelf = shelf
+        gallery.text = if (shelf == Shelf.All) getString(R.string.gallery) else nameOf(shelf)
+        adapter.show { it in shelf }
+        findViewById<RecyclerView>(R.id.grid).scrollToPosition(0)
+    }
+
+    private fun nameOf(shelf: Shelf) = when (shelf) {
+        Shelf.All -> getString(R.string.everything)
+        Shelf.Videos -> getString(R.string.videos)
+        is Shelf.Album -> shelf.name
+    }
+
+    private fun openGooglePhotos() = try {
+        pickFromPhotos.launch("*/*")
+    } catch (_: ActivityNotFoundException) {
+        // This version cannot be asked for photos, but Android's own picker can.
+        pickMedia.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo))
     }
 
     private fun showEmpty(text: Int, button: Int) {
@@ -231,5 +282,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun canReadPhotos() = photoPermissions().any(::granted)
 
-    private fun hasFullAccess() = granted(photoPermissions()[0])
+    /** On Android 14 and newer, people can allow only some of their photos. */
+    private fun hasFullAccess() = photoPermissions().all { it == READ_MEDIA_VISUAL_USER_SELECTED || granted(it) }
 }

@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Fling</string>
     <string name="share_label">Send to laptop</string>
-    <string name="hint">Hold 4 seconds to send. Tap to select.</string>
+    <string name="hint">Tap to choose, then press Send.</string>
     <string name="pair">Pair laptop</string>
     <string name="pair_short">Pair</string>
     <string name="pair_intro">Run “fling pair” on your laptop, then scan the code it shows.</string>
@@ -29,9 +29,15 @@
     <string name="open_settings">Open settings</string>
     <string name="app_info">App info</string>
     <string name="files">Files</string>
+    <string name="gallery">Gallery</string>
+    <string name="google_photos" translatable="false">Google Photos</string>
+    <string name="everything">All photos and videos</string>
+    <string name="videos">Videos</string>
+    <string name="shelf_count">%1$s (%2$d)</string>
+    <string name="limited">Only some photos are allowed. Tap to allow all.</string>
     <string name="send">Send</string>
-    <string name="allow">Allow photos</string>
-    <string name="need_photos">Fling needs access to your photos to show them here. Nothing is sent until you hold.</string>
+    <string name="allow">Allow photos and videos</string>
+    <string name="need_photos">Allow access to your photos and videos to show them here. Nothing is sent until you press Send.</string>
     <string name="no_photos">No photos or videos to show.</string>
     <string name="more_photos">Choose more photos</string>
     <string name="video">Video</string>

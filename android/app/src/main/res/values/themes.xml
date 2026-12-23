@@ -5,12 +5,24 @@
         <item name="colorSurface">@color/background</item>
         <item name="colorOnSurface">@color/text</item>
         <item name="colorOnSurfaceVariant">@color/muted</item>
+        <item name="colorSurfaceContainer">@color/surface</item>
         <item name="colorSurfaceContainerHigh">@color/surface</item>
         <item name="colorSurfaceContainerHighest">@color/tile</item>
         <item name="colorOutline">@color/muted</item>
         <item name="android:colorBackground">@color/background</item>
         <item name="android:textColorPrimary">@color/text</item>
         <item name="android:textColorSecondary">@color/muted</item>
+    </style>
+    <!-- The places to choose photos and files from. -->
+    <style name="Widget.Fling.Source" parent="Widget.Material3.Button.TonalButton">
+        <item name="android:layout_marginEnd">8dp</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:paddingLeft">16dp</item>
+        <item name="android:paddingRight">16dp</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="backgroundTint">@color/tile</item>
+        <item name="iconTint">@color/text</item>
+        <item name="iconSize">18dp</item>
     </style>
     <style name="Theme.Fling.Invisible" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">@android:color/transparent</item>
