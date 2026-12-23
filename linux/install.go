@@ -31,9 +31,12 @@ func install() error {
 	if err != nil {
 		return err
 	}
+	if err := addMenus(exe); err != nil {
+		fmt.Fprintln(os.Stderr, "The file manager's menu could not be changed:", err)
+	}
 	if exec.Command("systemctl", "--user", "show-environment").Run() == nil {
 		if err := writeFile(unit, fmt.Sprintf(`[Unit]
-Description=Fling, receive files from your phone
+Description=Fling, send files between your phone and this computer
 
 [Service]
 ExecStart="%s" run
@@ -72,6 +75,9 @@ func uninstall() error {
 		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
 			return err
 		}
+	}
+	if err := removeMenus(); err != nil {
+		return err
 	}
 	exec.Command("systemctl", "--user", "daemon-reload").Run()
 	fmt.Println("Fling will no longer start by itself. Your received files are untouched.")
