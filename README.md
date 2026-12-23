@@ -30,7 +30,7 @@ It needs Android 7 or newer and a Linux desktop on x86-64 or ARM64. It does not 
 
 <img src="docs/notch.png" width="760" alt="The closed notch while music plays, and its to-do, music, phone and code pages in the Glass, Frost, Dusk and Ink themes">
 
-The notch hangs from the top edge of the screen, like the one of a phone. Closed, it is black and shows the time and how many to-dos are left. While music plays, it shows the album cover and moving bars.
+The notch hangs from the top edge of the screen, like the one of a phone. Closed, it shows the time and how many to-dos are left. While music plays, it shows the album cover and moving bars.
 
 **Click it to open it.** Pick an option, and only that page is shown:
 
@@ -38,7 +38,7 @@ The notch hangs from the top edge of the screen, like the one of a phone. Closed
 - **Music:** play, pause, skip, or click the bar to jump within the song. It works with Spotify, YouTube in a browser, and most other players.
 - **Phone:** your phone's notifications, with a switch to turn them off.
 - **Code:** your LeetCode and Codeforces solved problems, streak and rating. Click a card to open your profile.
-- **Settings:** the theme, which is Glass, Frost (light glassmorphism), Ink, Paper or Dusk.
+- **Settings:** the theme. Glass (clear and dark) and Frost (clear and light) let your wallpaper show through, open or closed. Ink, Paper and Dusk are solid.
 
 Photos and new notifications from your phone pop up in the notch for a few seconds.
 
