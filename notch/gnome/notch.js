@@ -18,6 +18,11 @@ const SHOULDER = 12;
 // How far the closed notch hangs below the top bar.
 const DROP = 6;
 const MORPH_MS = 320;
+// Clicks this close to the closed notch still count, in pixels.
+const REACH = 16;
+// A second click at the same place, within this time, is part of a double click.
+const DOUBLE_MS = 500;
+const DOUBLE_REACH = 8;
 const CARD_MS = 6000;
 // How far the knob of the switch moves from the middle.
 const KNOB_TRAVEL = 9;
@@ -31,10 +36,18 @@ const THEMES = {
 const TABS = {todo: 'To-do', music: 'Music', phone: 'Phone', code: 'Code', settings: 'Settings'};
 const PICTURE = /\.(jpe?g|png|webp|gif)$/i;
 
+/** Whether the main button, or a finger, just went down. */
+function isPress(event) {
+    const type = event.type();
+    return type === Clutter.EventType.TOUCH_BEGIN ||
+        (type === Clutter.EventType.BUTTON_PRESS && event.get_button() === Clutter.BUTTON_PRIMARY);
+}
+
 /**
  * The notch hangs from the top edge of the screen, like the one of a phone.
- * Closed, it is glass or black, depending on the theme, and shows the clock. It grows into a card for files or a
- * notification that just arrived, or into a panel that shows one page at a time.
+ * Closed, it is glass or black, depending on the theme, and shows the clock. It
+ * grows into a card for files or a notification that just arrived, or into a
+ * panel that shows one page at a time.
  */
 export class Notch {
     /**
@@ -72,6 +85,7 @@ export class Notch {
 
         Main.layoutManager.addTopChrome(this._shell);
         this._shoulders = [this._buildShoulder(false), this._buildShoulder(true)];
+        this._buildTarget();
         this._grab = new GrabHelper(this._shell);
         global.focus_manager.add_group(this._shell);
         this._monitorsId = Main.layoutManager.connect('monitors-changed', () => this._morph(this._shape, false));
@@ -118,6 +132,57 @@ export class Notch {
         return shoulder;
     }
 
+    /**
+     * An invisible area over the closed notch, a little larger than it, so
+     * that a click does not have to be exact.
+     */
+    _buildTarget() {
+        this._target = new St.Widget({reactive: true, track_hover: true});
+        this._openOnPress(this._target);
+        this._target.connect('notify::hover', () =>
+            this._pill[this._target.hover ? 'add_style_pseudo_class' : 'remove_style_pseudo_class']('hover'));
+        Main.layoutManager.addTopChrome(this._target);
+        this._clockPlaceId = this._dateMenu.container.connect('notify::allocation', () => this._placeTarget());
+
+        // The second half of a double click would land on a tab.
+        this._shell.connect('captured-event', (_, event) =>
+            isPress(event) && this._isDoubleClick(event) ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE);
+    }
+
+    /** Opens the notch as soon as the button goes down on this actor. */
+    _openOnPress(actor, tab) {
+        actor.connect('event', (_, event) => {
+            // Leave presses on something inside it, like a button, alone.
+            if (!isPress(event) || global.stage.get_event_actor(event) !== actor)
+                return Clutter.EVENT_PROPAGATE;
+            this._openedAt = {time: GLib.get_monotonic_time(), place: event.get_coords()};
+            this.open(tab);
+            return Clutter.EVENT_STOP;
+        });
+    }
+
+    _isDoubleClick(event) {
+        if (!this._openedAt || GLib.get_monotonic_time() - this._openedAt.time > DOUBLE_MS * 1000)
+            return false;
+        const [x, y] = event.get_coords();
+        const [openedX, openedY] = this._openedAt.place;
+        return Math.hypot(x - openedX, y - openedY) <= DOUBLE_REACH * this._scale;
+    }
+
+    _placeTarget() {
+        const {x, y, width, height} = this._shell;
+        let left = x - REACH * this._scale;
+        let right = x + width + REACH * this._scale;
+        // Cover the hidden clock, which would open the calendar instead.
+        const clock = this._dateMenu.container;
+        const [clockX] = clock.get_transformed_position();
+        if (clock.mapped && clockX < right && clockX + clock.width > left) {
+            left = Math.min(left, clockX);
+            right = Math.max(right, clockX + clock.width);
+        }
+        this._target.set({x: Math.floor(left), y, width: Math.ceil(right - left), height});
+    }
+
     /** Against a solid bar, the closed notch curves out of the bar instead. */
     get _growsFromBar() {
         return this._shape === this._pill && !THEMES[this._theme].glass && Main.panel.get_theme_node().get_background_color().alpha > 200;
@@ -131,10 +196,13 @@ export class Notch {
         const top = y + (solid ? Main.layoutManager.panelBox.height : 0);
         left.set({x: x - size, y: top, width: size, height: size});
         right.set({x: x + width, y: top, width: size, height: size});
+        this._placeTarget();
     }
 
     _buildPill() {
-        this._pill = new St.Button({style_class: 'fling-pill', can_focus: true, accessible_name: 'Fling'});
+        this._pill = new St.Button({
+            style_class: 'fling-pill', can_focus: true, x_expand: true, y_expand: true, accessible_name: 'Fling',
+        });
         const row = new St.BoxLayout({style_class: 'fling-pill-row', y_align: Clutter.ActorAlign.CENTER});
         this._pillCover = new St.Widget({style_class: 'fling-pill-cover', y_align: Clutter.ActorAlign.CENTER, visible: false});
         this._time = label('', 'fling-strong');
@@ -146,12 +214,14 @@ export class Notch {
         for (const child of [this._pillCover, this._time, this._count, this._bars.actor])
             row.add_child(child);
         this._pill.set_child(row);
+        // For the keyboard; the pointer uses the larger area of _buildTarget.
         this._pill.connect('clicked', () => this.open());
         this._shell.add_child(this._pill);
     }
 
     _buildFiles() {
         this._filesCard = new St.BoxLayout({style_class: 'fling-files', x_expand: true});
+        this._openOnPress(this._filesCard);
         this._preview = new St.Icon({style_class: 'fling-preview', icon_size: 44});
         const text = column({y_align: Clutter.ActorAlign.CENTER, x_expand: true});
         this._filesTitle = label('', 'fling-title');
@@ -168,6 +238,7 @@ export class Notch {
     _buildNote() {
         this._noteCard = new St.Button({style_class: 'fling-note-card', x_expand: true, x_align: Clutter.ActorAlign.FILL});
         this._noteCard.connect('clicked', () => this.open('phone'));
+        this._openOnPress(this._noteCard, 'phone');
         this._shell.add_child(this._noteCard);
     }
 
@@ -571,6 +642,7 @@ export class Notch {
     _updateVisible() {
         const monitor = Main.layoutManager.primaryMonitor;
         this._shell.visible = !!monitor && (this._shape === this._panel || !monitor.inFullscreen);
+        this._target.visible = this._shell.visible && this._shape === this._pill;
     }
 
     /** Shows one shape, and grows or shrinks the notch to fit it. */
@@ -664,6 +736,8 @@ export class Notch {
         this._shell.disconnect(this._allocationId);
         this._backdrop?.destroy();
         this._backdrop = null;
+        this._dateMenu.container.disconnect(this._clockPlaceId);
+        this._target.destroy();
         this._shoulders.forEach(shoulder => shoulder.destroy());
         this._shell.destroy();
         this._shell = null;
