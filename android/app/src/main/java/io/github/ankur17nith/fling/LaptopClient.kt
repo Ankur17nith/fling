@@ -1,6 +1,10 @@
 package io.github.ankur17nith.fling
 
 import android.net.Uri
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.EOFException
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.DatagramPacket
@@ -18,11 +22,17 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 
 class RejectedException : IOException("not paired")
-class NotSavedException : IOException("laptop could not save")
+class NotSavedException(cause: Throwable? = null) : IOException("could not save", cause)
+class UnknownRequestException : IOException("the laptop does not know this")
 class UnreadableException(cause: Throwable) : IOException(cause)
 
+/** A file, or a text, that the laptop wants to give to this phone. */
+data class LaptopFile(val id: String, val name: String, val text: String?)
+
 /** Talks to the laptop over TLS, trusting only the certificate from the QR code. */
-class LaptopClient(private val laptop: Laptop) {
+class LaptopClient(val laptop: Laptop) {
+
+    @Volatile private var waiting: HttpsURLConnection? = null
 
     private val sockets = SSLContext.getInstance("TLS").apply {
         init(null, arrayOf(PinnedTrust(laptop.fingerprint)), null)
@@ -90,12 +100,74 @@ class LaptopClient(private val laptop: Laptop) {
         }
     }
 
+    /** Shows a text on the laptop. An older Fling there gets it as a file. */
+    fun sendText(host: String, text: String) {
+        val known = Texts.fits(text) && try {
+            post(host, "/v1/text", JSONObject().put("text", text).toString())
+            true
+        } catch (_: UnknownRequestException) {
+            false
+        }
+        if (!known) send(host, "Shared text.txt", text.byteInputStream()) {}
+    }
+
     /** Sends our to-do list and returns the laptop's merged one, both as JSON. */
     fun swapTodos(host: String, json: String): String = post(host, "/v1/todos", json)
 
     /** Sends every notification that is on this phone now, as JSON. */
     fun sendNotifications(host: String, json: String) {
         post(host, "/v1/notifications", json)
+    }
+
+    /** Returns what the laptop has for this phone. It answers after a minute when there is nothing. */
+    fun waitForFiles(host: String, phone: String): List<LaptopFile> {
+        val c = open(host, "/v1/outbox?wait=1&phone=" + Uri.encode(phone))
+        // A little longer than the laptop takes to answer.
+        c.readTimeout = 75_000
+        waiting = c
+        try {
+            val body = when (c.responseCode) {
+                200 -> c.inputStream.use { it.readBytes().decodeToString() }
+                401 -> throw RejectedException()
+                // An older Fling on the laptop cannot send files.
+                else -> throw IOException("cannot send files")
+            }
+            val files = JSONObject(body).getJSONArray("files")
+            return List(files.length()) { files.getJSONObject(it).run { LaptopFile(getString("id"), getString("name"), optString("text").ifEmpty { null }) } }
+        } catch (e: JSONException) {
+            throw IOException(e)
+        } finally {
+            waiting = null
+            c.disconnect()
+        }
+    }
+
+    /** Makes [waitForFiles] fail at once. */
+    fun stopWaiting() {
+        waiting?.disconnect()
+    }
+
+    /** Fetches a file, or returns null when the laptop no longer offers it. */
+    fun <T> fetch(host: String, phone: String, id: String, save: (InputStream) -> T): T? {
+        val c = open(host, "/v1/outbox/" + Uri.encode(id) + "?phone=" + Uri.encode(phone))
+        c.readTimeout = 60_000
+        // Compression would hide how long the file is, and so a broken transfer.
+        c.setRequestProperty("Accept-Encoding", "identity")
+        try {
+            return when (c.responseCode) {
+                200 -> c.inputStream.use { save(WholeStream(it, c.getHeaderField("Content-Length")?.toLongOrNull())) }
+                401 -> throw RejectedException()
+                404 -> null
+                else -> throw IOException("no file")
+            }
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /** Tells the laptop whether the file is safe on this phone. */
+    fun confirm(host: String, id: String, saved: Boolean) {
+        post(host, "/v1/outbox/" + Uri.encode(id), JSONObject().put("saved", saved).toString())
     }
 
     private fun post(host: String, path: String, json: String): String {
@@ -111,6 +183,7 @@ class LaptopClient(private val laptop: Laptop) {
             return when (c.responseCode) {
                 200 -> c.inputStream.use { it.readBytes().decodeToString() }
                 401 -> throw RejectedException()
+                404 -> throw UnknownRequestException()
                 else -> throw NotSavedException()
             }
         } finally {
@@ -178,6 +251,20 @@ class LaptopClient(private val laptop: Laptop) {
                 .filter { it.isUp && !it.isLoopback }
                 .flatMap { it.interfaceAddresses }
                 .mapNotNull { it.broadcast }
+    }
+}
+
+/** Fails when the connection ends before the whole file is here. */
+private class WholeStream(input: InputStream, private val length: Long?) : FilterInputStream(input) {
+    private var total = 0L
+
+    override fun read(): Int = super.read().also { if (it >= 0) total++ else check() }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int =
+        super.read(b, off, len).also { if (it >= 0) total += it else check() }
+
+    private fun check() {
+        if (length != null && total != length) throw EOFException()
     }
 }
 
