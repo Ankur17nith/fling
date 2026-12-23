@@ -22,8 +22,8 @@ const CARD_MS = 6000;
 // How far the knob of the switch moves from the middle.
 const KNOB_TRAVEL = 9;
 const THEMES = {
-    glass: {name: 'Glass', blur: 0.62},
-    frost: {name: 'Frost', blur: 1},
+    glass: {name: 'Glass', glass: {dim: 0.55, shine: 0.2}},
+    frost: {name: 'Frost', glass: {dim: 0, shine: 0.35}},
     ink: {name: 'Ink'},
     paper: {name: 'Paper'},
     dusk: {name: 'Dusk'},
@@ -33,7 +33,7 @@ const PICTURE = /\.(jpe?g|png|webp|gif)$/i;
 
 /**
  * The notch hangs from the top edge of the screen, like the one of a phone.
- * Closed, it is black and shows the clock. It grows into a card for files or a
+ * Closed, it is glass or black, depending on the theme, and shows the clock. It grows into a card for files or a
  * notification that just arrived, or into a panel that shows one page at a time.
  */
 export class Notch {
@@ -120,7 +120,7 @@ export class Notch {
 
     /** Against a solid bar, the closed notch curves out of the bar instead. */
     get _growsFromBar() {
-        return this._shape === this._pill && Main.panel.get_theme_node().get_background_color().alpha > 200;
+        return this._shape === this._pill && !THEMES[this._theme].glass && Main.panel.get_theme_node().get_background_color().alpha > 200;
     }
 
     _placeShoulders() {
@@ -597,11 +597,11 @@ export class Notch {
         const height = wide
             ? shape.get_preferred_height(width)[1]
             : Main.layoutManager.panelBox.height + DROP * this._scale;
-        const {blur} = THEMES[this._theme];
-        // Closed, the notch is solid black, so only open shapes need blur.
-        if (wide && blur)
+        const {glass} = THEMES[this._theme];
+        if (glass) {
             this._backdrop ??= new Backdrop(this._shell);
-        this._backdrop?.setBrightness(blur ?? 1);
+            this._backdrop.setLook(glass, wide ? 28 : 16, SHOULDER);
+        }
         this._shell[this._growsFromBar ? 'add_style_class_name' : 'remove_style_class_name']('fling-on-bar');
         for (const widget of [this._shell, ...this._shoulders])
             widget[wide ? 'add_style_class_name' : 'remove_style_class_name']('fling-open');
@@ -635,7 +635,7 @@ export class Notch {
     }
 
     _dropBackdrop() {
-        if (this._shape !== this._pill && THEMES[this._theme].blur)
+        if (THEMES[this._theme].glass)
             return;
         this._backdrop?.destroy();
         this._backdrop = null;

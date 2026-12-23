@@ -6,18 +6,26 @@ import St from 'gi://St';
 
 import {PACKAGE_VERSION} from 'resource:///org/gnome/shell/misc/config.js';
 
-const BLUR = 30;
-const RADIUS = 28;
+const BLUR = 24;
 
 const DECLARATIONS = `
 uniform vec2 size;
 uniform float radius;
+uniform float dim;
+uniform float shine;
+uniform float shoulder;
 `;
 const CODE = `
 vec2 place = cogl_tex_coord_in[0].xy * size;
 // Only the bottom corners are round; the top hangs from the screen edge.
 vec2 corner = vec2(abs(place.x - size.x * 0.5) - size.x * 0.5, place.y - size.y) + radius;
 float edge = length(max(corner, 0.0)) - radius;
+// Dark things show through as they are; bright ones are dimmed for the text.
+float light = dot(cogl_color_out.rgb, vec3(0.3, 0.59, 0.11));
+cogl_color_out.rgb *= 1.0 - dim * light;
+// A thin bright edge, fading out where the side curves begin.
+float rim = smoothstep(-1.6, -0.6, edge) * smoothstep(shoulder, shoulder * 2.0, place.y);
+cogl_color_out.rgb = min(cogl_color_out.rgb + shine * rim, 1.0);
 cogl_color_out *= 1.0 - smoothstep(-0.5, 0.5, edge);
 `;
 
@@ -56,38 +64,51 @@ export class Backdrop {
         this._shell = shell;
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         this._mask = new RoundedMask();
+        this._radius = 0;
+        this._scale = scale;
         this._actor = new St.Widget({
             layout_manager: new Clutter.BinLayout(),
             clip_to_allocation: true, x_expand: true, y_expand: true,
         });
         this._actor.add_effect(this._mask);
         const blurred = new St.Widget({clip_to_allocation: true, x_expand: true, y_expand: true});
-        this._blur = new Shell.BlurEffect({mode: Shell.BlurMode.ACTOR, radius: BLUR * scale});
-        blurred.add_effect(this._blur);
+        blurred.add_effect(new Shell.BlurEffect({
+            mode: Shell.BlurMode.ACTOR, radius: BLUR * scale, brightness: 1,
+        }));
         // Before GNOME 49, copies of something without a size stay empty.
         this._sized = parseInt(PACKAGE_VERSION) < 49;
-        if (this._sized)
-            global.window_group.set_size(global.stage.width, global.stage.height);
         this._clone = new Clutter.Clone({source: global.window_group});
         blurred.add_child(this._clone);
         this._actor.add_child(blurred);
         shell.insert_child_at_index(this._actor, 0);
 
-        this._id = shell.connect('notify::allocation', () => this._follow(scale));
-        this._follow(scale);
+        this._id = shell.connect('notify::allocation', () => this._follow());
+        this._follow();
     }
 
-    /** @param {number} brightness 1 keeps the colours, less darkens them */
-    setBrightness(brightness) {
-        this._blur.brightness = brightness;
+    /**
+     * @param {object} glass
+     * @param {number} glass.dim how much to darken bright things, from 0 to 1
+     * @param {number} glass.shine how bright the edge is, from 0 to 1
+     * @param {number} radius of the bottom corners
+     * @param {number} shoulder height of the side curves
+     */
+    setLook({dim, shine}, radius, shoulder) {
+        this._mask.setUniform('dim', [dim]);
+        this._mask.setUniform('shine', [shine]);
+        this._mask.setUniform('shoulder', [shoulder * this._scale]);
+        this._radius = radius * this._scale;
+        this._follow();
     }
 
-    _follow(scale) {
+    _follow() {
+        if (this._sized)
+            global.window_group.set_size(global.stage.width, global.stage.height);
         const {x, y, width, height} = this._shell;
         this._clone.translation_x = -x;
         this._clone.translation_y = -y;
         this._mask.setUniform('size', [width, height]);
-        this._mask.setUniform('radius', [Math.min(RADIUS * scale, height / 2)]);
+        this._mask.setUniform('radius', [Math.min(this._radius, height / 2)]);
         this._mask.queue_repaint();
     }
 
