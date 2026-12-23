@@ -17,6 +17,10 @@ export default class FlingExtension extends Extension {
             onClearNotes: keys => this._service.clearNotifications(keys),
             onControl: action => this._service.controlMusic(action),
             onSeek: position => this._service.seekMusic(position),
+            onText: text => this._service.sendText(text),
+            onFiles: () => this._service.chooseFiles(),
+            onCancel: () => this._service.cancelFiles(),
+            onClearText: () => this._service.clearText(),
             onOpen: () => {
                 this._service.refreshStats();
                 this._service.loadMusic();
@@ -32,6 +36,9 @@ export default class FlingExtension extends Extension {
             notes: state => this._notch?.setNotes(state),
             music: song => this._notch?.setMusic(song),
             arrived: note => this._notch?.showNote(note),
+            outbox: (connected, names) => this._notch?.setOutbox(connected, names),
+            text: (text, isNew) => this._notch?.setText(text, isNew),
+            message: (title, text) => this._notch?.showMessage(title, text),
         });
         Main.wm.addKeybinding('open-notch', this._settings,
             Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,

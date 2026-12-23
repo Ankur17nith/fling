@@ -19,6 +19,15 @@ const Proxy = Gio.DBusProxy.makeProxyWrapper(`<node>
     <method name="GetMusic"><arg type="(ssssbbbbxx)" direction="out"/></method>
     <method name="ControlMusic"><arg type="s" direction="in"/></method>
     <method name="SeekMusic"><arg type="x" direction="in"/></method>
+    <method name="ChooseFiles"/>
+    <method name="CancelFiles"/>
+    <method name="GetOutbox"><arg type="b" direction="out"/><arg type="as" direction="out"/></method>
+    <method name="SendText"><arg type="s" direction="in"/></method>
+    <method name="GetText"><arg type="s" direction="out"/></method>
+    <method name="ClearText"/>
+    <signal name="OutboxChanged"/>
+    <signal name="TextReceived"><arg type="s"/></signal>
+    <signal name="Message"><arg type="s"/><arg type="s"/></signal>
     <signal name="StatsChanged"/>
     <signal name="MusicChanged"/>
     <signal name="NotificationsChanged"/>
@@ -37,6 +46,9 @@ export class Service {
      * @param {(state: object) => void} on.notes gets the phone's notifications and the switch
      * @param {(song: ?object) => void} on.music gets the current song, or null
      * @param {(note: object) => void} on.arrived gets a notification that just arrived
+     * @param {(connected: boolean, names: string[]) => void} on.outbox gets what waits for the phone
+     * @param {(text: string, isNew: boolean) => void} on.text gets the last text from the phone
+     * @param {(title: string, text: string) => void} on.message says how sending went
      */
     constructor(on) {
         this._on = on;
@@ -62,6 +74,9 @@ export class Service {
             this._proxy.connectSignal('NotificationsChanged', () => this._loadNotes()),
             this._proxy.connectSignal('NotificationArrived',
                 (_p, _s, [app, title, text]) => on.arrived({app, title, text})),
+            this._proxy.connectSignal('OutboxChanged', () => this._loadOutbox()),
+            this._proxy.connectSignal('TextReceived', (_p, _s, [text]) => on.text(text, true)),
+            this._proxy.connectSignal('Message', (_p, _s, [title, text]) => on.message(title, text)),
         ];
     }
 
@@ -71,6 +86,8 @@ export class Service {
             this._loadStats();
             this._loadNotes();
             this.loadMusic();
+            this._loadOutbox();
+            this._loadText();
         }
     }
 
@@ -80,6 +97,8 @@ export class Service {
             this._on.stats([]);
             this._on.music(null);
             this._on.notes({setUp: false, on: false, notes: []});
+            this._on.outbox(false, []);
+            this._on.text('', false);
             return;
         }
         try {
@@ -131,6 +150,43 @@ export class Service {
         }
     }
 
+    async _loadOutbox() {
+        try {
+            const [connected, names] = await this._proxy.GetOutboxAsync(this._cancellable);
+            this._on.outbox(connected, names);
+        } catch (e) {
+            this._report(e);
+        }
+    }
+
+    async _loadText() {
+        try {
+            const [text] = await this._proxy.GetTextAsync(this._cancellable);
+            this._on.text(text, false);
+        } catch (e) {
+            this._report(e);
+        }
+    }
+
+    /** Resolves to whether the text is on its way to the phone. */
+    sendText(text) {
+        return this._send('SendText', text);
+    }
+
+    /** Opens the file window of the desktop. */
+    chooseFiles() {
+        this._send('ChooseFiles');
+    }
+
+    cancelFiles() {
+        this._send('CancelFiles');
+    }
+
+    clearText() {
+        this._on.text('', false);
+        this._send('ClearText');
+    }
+
     /** Asks for newer stats. They arrive later, if they changed. */
     refreshStats() {
         if (this._proxy.g_name_owner)
@@ -146,25 +202,22 @@ export class Service {
     }
 
     /** Resolves to whether the to-do was saved. */
-    async add(text) {
-        try {
-            await this._proxy.AddTodoAsync(text, this._cancellable);
-            return true;
-        } catch (e) {
-            this._report(e);
-            return false;
-        }
+    add(text) {
+        return this._send('AddTodo', text);
     }
 
     setDone(id, done) {
         this._send('SetDone', id, done);
     }
 
+    /** Resolves to whether it worked. */
     async _send(method, ...args) {
         try {
             await this._proxy[`${method}Async`](...args, this._cancellable);
+            return true;
         } catch (e) {
             this._report(e);
+            return false;
         }
     }
 

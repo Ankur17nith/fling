@@ -9,6 +9,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {Backdrop} from './backdrop.js';
 import {MusicPage, SoundBars} from './music.js';
+import {asLink, SharePage, shorten} from './share.js';
 import {coverStyle, column, label, message, scrolled, symbol, textButton, wrappingLabel} from './widgets.js';
 
 const OPEN_WIDTH = 400;
@@ -61,6 +62,7 @@ export class Notch {
         this._tab = 'todo';
         this._todos = null;
         this._files = [];
+        this._text = '';
         this._noteKeys = [];
         this._shape = null;
         this._banners = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
@@ -76,6 +78,7 @@ export class Notch {
         this._buildPill();
         this._buildFiles();
         this._buildNote();
+        this._buildText();
         this._buildPanel();
 
         // The clock moves into the notch. The original keeps its place, so the
@@ -242,6 +245,22 @@ export class Notch {
         this._shell.add_child(this._noteCard);
     }
 
+    /** Shows a text from the phone, or how sending went. */
+    _buildText() {
+        this._textCard = column({style_class: 'fling-text-card', x_expand: true});
+        this._openOnPress(this._textCard, 'phone');
+        this._textTitle = label('', 'fling-title', {x_expand: true});
+        this._textBody = wrappingLabel('', 'fling-text');
+        this._textOpen = textButton('Open', () => this._openLink(asLink(this._text)));
+        this._textCopy = textButton('Copy', () => this._copy(this._text));
+        const top = new St.BoxLayout({style_class: 'fling-page-header'});
+        for (const child of [this._textTitle, this._textOpen, this._textCopy])
+            top.add_child(child);
+        this._textCard.add_child(top);
+        this._textCard.add_child(this._textBody);
+        this._shell.add_child(this._textCard);
+    }
+
     /** The app, who it is from, and the text of one notification. */
     _noteText({app, title, text, time}) {
         const box = column({x_expand: true, y_align: Clutter.ActorAlign.CENTER});
@@ -306,6 +325,19 @@ export class Notch {
 
     _buildPhonePage() {
         const page = column({style_class: 'fling-page'});
+        this._share = new SharePage({
+            text: text => this._actions.onText(text),
+            files: () => {
+                // The file window needs the keyboard, which the open notch holds.
+                this.close();
+                this._actions.onFiles();
+            },
+            cancel: () => this._actions.onCancel(),
+            copy: text => this._copy(text),
+            open: link => this._openLink(link),
+            clear: () => this._actions.onClearText(),
+            resize: () => this._refit(),
+        });
         this._phoneHeader = new St.BoxLayout({style_class: 'fling-page-header'});
         this._phoneHeader.add_child(label('Phone notifications', 'fling-title', {x_expand: true}));
         this._clear = textButton('Clear', () => this._actions.onClearNotes(this._noteKeys));
@@ -320,7 +352,7 @@ export class Notch {
         this._phoneMessage = message('');
         this._noteList = column({style_class: 'fling-list', x_expand: true});
         this._noteScroll = scrolled(this._noteList, LIST_HEIGHT);
-        for (const child of [this._phoneHeader, this._phoneMessage, this._noteScroll])
+        for (const child of [this._share.actor, this._phoneHeader, this._phoneMessage, this._noteScroll])
             page.add_child(child);
         this.setNotes({setUp: false, on: false, notes: []});
         return page;
@@ -386,7 +418,9 @@ export class Notch {
     }
 
     _focusTarget() {
-        return this._tab === 'todo' && this._todos ? this._entry : this._panel;
+        if (!this._todos)
+            return this._panel;
+        return {todo: this._entry, phone: this._share.entry}[this._tab] ?? this._panel;
     }
 
     /** Follows the size of the open page. */
@@ -517,6 +551,51 @@ export class Notch {
     }
 
     /** @param {object[]} cards one for each coding site, ready to display */
+    setOutbox(connected, names) {
+        this._share.setOutbox(connected, names);
+    }
+
+    /** @param {boolean} isNew whether it just arrived */
+    setText(text, isNew) {
+        this._text = text;
+        this._share.setText(text);
+        if (isNew)
+            this._showText('From your phone', text, true);
+    }
+
+    /** Says how sending to the phone went. */
+    showMessage(title, text) {
+        this._share.setMessage(`${title}: ${text}`);
+        this._showText(title, text, false);
+    }
+
+    _showText(title, text, canCopy) {
+        if (this._shape === this._panel)
+            return;
+        this._textTitle.text = title;
+        this._textBody.text = shorten(text);
+        this._textCopy.visible = canCopy;
+        this._textOpen.visible = canCopy && !!asLink(text);
+        this._showCard(this._textCard);
+    }
+
+    _copy(text) {
+        St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
+        this._closeAny();
+    }
+
+    _openLink(link) {
+        this._launch(link, 'Fling could not open the link');
+        this._closeAny();
+    }
+
+    _closeAny() {
+        if (this._shape === this._panel)
+            this.close();
+        else
+            this._showPill();
+    }
+
     setStats(cards) {
         this._stats.destroy_all_children();
         for (const card of cards)
@@ -615,6 +694,7 @@ export class Notch {
         if (this._shape === this._panel)
             return;
         this._clearTimer();
+        this._share.setMessage('');
         this._selectTab(tab);
         this._morph(this._panel, true);
         const grabbed = this._grab.grab({
@@ -651,7 +731,7 @@ export class Notch {
             return;
         const changed = shape !== this._shape;
         this._shape = shape;
-        for (const child of [this._pill, this._filesCard, this._noteCard, this._panel]) {
+        for (const child of [this._pill, this._filesCard, this._noteCard, this._textCard, this._panel]) {
             child.visible = child === shape;
             child.reactive = child === shape;
         }
@@ -721,6 +801,7 @@ export class Notch {
 
     destroy() {
         this._clearTimer();
+        this._share.destroy();
         this._bars.setPlaying(false);
         this._music.setShown(false);
         if (this._grab.grabbed)
