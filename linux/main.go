@@ -1,4 +1,4 @@
-// Fling receives files that you send from your Android phone.
+// Fling sends files between your Android phone and your laptop.
 package main
 
 import (
@@ -15,11 +15,13 @@ import (
 	qrcode "github.com/skip2/go-qrcode"
 )
 
-const usage = `Fling: send photos and files from your phone to your laptop.
+const usage = `Fling: send photos and files between your phone and your laptop.
 
   fling install      start now and at every login
   fling pair         show the QR code to scan with the phone
-  fling run          receive files in this terminal
+  fling send FILES   send files to the phone
+  fling text TEXT    send text to the phone
+  fling run          run in this terminal
   fling dir [PATH]   show or change where files are saved
   fling stats        LeetCode and Codeforces in the notch
   fling reset        forget every paired phone
@@ -44,6 +46,10 @@ func main() {
 		err = uninstall()
 	case "reset":
 		err = reset()
+	case "send":
+		err = send(os.Args[2:])
+	case "text":
+		err = sendText(os.Args[2:])
 	case "stats":
 		err = stats(os.Args[2:])
 	case "dir":
@@ -101,7 +107,8 @@ func run() error {
 		return fmt.Errorf("%s: %w", inboxFile, err)
 	}
 	music := newJukebox()
-	desktop, err := connectBus(todos, board, inbox, music)
+	outbox := newOutbox()
+	desktop, err := connectBus(todos, board, inbox, music, outbox)
 	if err != nil {
 		log.Printf("the notch is not available: %v", err)
 	} else {
@@ -109,13 +116,14 @@ func run() error {
 		go board.run()
 		go music.run()
 	}
+	outbox.emptied = func(sent, failed []string) { go desktop.tell(outcome(sent, failed)) }
 	n := &notifier{delay: 1500 * time.Millisecond, show: func(paths []string) {
 		if !desktop.showFiles(paths) {
 			showNotification(paths)
 		}
 	}}
 	srv := &http.Server{
-		Handler:           (&server{cfg: cfg, received: n.add, todos: todos, inbox: inbox}).handler(),
+		Handler:           (&server{cfg: cfg, received: n.add, todos: todos, inbox: inbox, outbox: outbox, texted: desktop.showText}).handler(),
 		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12},
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
@@ -146,7 +154,7 @@ func pair() error {
 	fmt.Print(qr.ToSmallString(false))
 	fmt.Printf("\nOpen Fling on your phone and scan this code to pair with %q.\n", cfg.Name)
 	fmt.Printf("No camera? Paste this link in the app:\n\n%s\n\n", link)
-	fmt.Println("Keep the code private. Anyone who has it and is on your network can send you files.")
+	fmt.Println("Keep the code private. Anyone who has it and is on your network can send you files, and get files you send.")
 	if c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", cfg.Port), time.Second); err != nil {
 		fmt.Println("\nFling is not running yet. Start it with: fling install")
 	} else {

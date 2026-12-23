@@ -69,6 +69,14 @@ func showNotification(paths []string) {
 	}
 }
 
+// notify shows a short message that needs no answer.
+func notify(title, text string) {
+	text = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(text)
+	if err := exec.Command("notify-send", "--app-name=Fling", "--icon=phone", "--", title, text).Run(); err != nil {
+		log.Printf("%s: %s", title, text)
+	}
+}
+
 func open(path string) {
 	if err := exec.Command("xdg-open", path).Run(); err != nil {
 		log.Printf("could not open %s: %v", path, err)
