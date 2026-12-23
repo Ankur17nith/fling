@@ -36,7 +36,7 @@ The notch hangs from the top edge of the screen, like the one of a phone. Closed
 
 **Click it to open it.** The very top edge of the screen works too. Pick an option, and only that page is shown:
 
-- **To-do:** type and press Enter to add one, click one to tick it off. **Super+T** opens this page at once.
+- **To-do:** type and press Enter to add one, click one to tick it off, or click its × to delete it. **Super+T** opens this page at once.
 - **Music:** play, pause, skip, or click the bar to jump within the song. It works with Spotify, YouTube in a browser, and most other players.
 - **Phone:** type a text and press Enter to send it, or press **Send files**. The last text from your phone and its notifications are below, with a switch to turn the notifications off.
 - **Code:** your LeetCode and Codeforces solved problems, streak and rating. Click a card to open your profile.
@@ -70,7 +70,7 @@ install -Dm755 fling-linux-amd64 ~/.local/bin/fling
 
 Install `fling.apk`, tap **Pair**, and scan the code. Without a camera, use **Paste link** instead.
 
-Choose photos and videos and press **Send**. They arrive in `Downloads/Fling`. Tap **To-do** in the app for the list, or long-press the app's icon and choose **New to-do**.
+Choose photos and videos and press **Send**. They arrive in `Downloads/Fling`. Tap **To-do** in the app for the list, or long-press the app's icon and choose **New to-do**. The × next to a to-do deletes it, and **Undo** brings it back.
 
 To send text, tap **Text** in the app, or select text in any app and use Share → Send to laptop.
 
@@ -171,7 +171,7 @@ sequenceDiagram
 
 To receive, the phone keeps a connection to the laptop open and asks what is waiting. So the phone always starts the connection, and nothing on it can be reached from the network. With several phones paired, the first one that is connected takes the files.
 
-The phone and the laptop each keep the whole to-do list, so both work offline. The phone syncs when you open the list or change something, and about every 15 minutes in the background. If both changed the same to-do, the newer change wins. Ticked to-dos disappear the next day.
+The phone and the laptop each keep the whole to-do list, so both work offline. The phone syncs when you open the list or change something, and about every 15 minutes in the background. If both changed the same to-do, the newer change wins, except that a deleted to-do stays deleted. Ticked to-dos disappear the next day.
 
 The phone sends its current notifications whenever they change. Clearing one in the notch does not clear it on the phone. Silent notifications, music players and downloads are left out. With the notch's switch off, the phone still sends them, but the laptop shows nothing. The switch in the app stops the sending.
 
