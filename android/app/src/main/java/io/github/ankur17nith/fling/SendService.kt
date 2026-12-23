@@ -74,7 +74,7 @@ class SendService : Service() {
                 problem = getString(R.string.cannot_reach, laptop.name)
             } else {
                 if (text != null) {
-                    client.send(host, "Shared text.txt", text.byteInputStream()) {}
+                    client.sendText(host, text)
                     sent++
                 }
                 for ((index, uri) in uris.withIndex()) {
@@ -94,7 +94,7 @@ class SendService : Service() {
         } catch (_: IOException) {
             problem = getString(R.string.interrupted)
         }
-        report(laptop, sent, total, problem, startId)
+        report(laptop, sent, total, problem, startId, onlyText = uris.isEmpty())
     }
 
     private fun sendFile(client: LaptopClient, host: String, laptop: Laptop, uri: Uri, number: Int, total: Int) {
@@ -136,12 +136,14 @@ class SendService : Service() {
         return (if (ext != null) "$base.$ext" else base) to size
     }
 
-    private fun report(laptop: Laptop, sent: Int, total: Int, problem: String?, startId: Int) {
+    private fun report(laptop: Laptop, sent: Int, total: Int, problem: String?, startId: Int, onlyText: Boolean) {
         val failed = total - sent
-        val summary = if (failed == 0) {
+        val summary = if (failed == 0 && onlyText) {
+            getString(R.string.text_sent, laptop.name)
+        } else if (failed == 0) {
             resources.getQuantityString(R.plurals.sent, sent, sent, laptop.name)
         } else {
-            resources.getQuantityString(R.plurals.some_failed, failed, failed) + ". " + problem.orEmpty()
+            (if (onlyText) getString(R.string.text_failed) else resources.getQuantityString(R.plurals.some_failed, failed, failed)) + ". " + problem.orEmpty()
         }
         main.post { Toast.makeText(applicationContext, summary, Toast.LENGTH_LONG).show() }
         if (failed > 0) {
