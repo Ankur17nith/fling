@@ -86,6 +86,10 @@ export class Notch {
         this._dateMenu = Main.panel.statusArea.dateMenu;
         this._dateMenu.opacity = 0;
 
+        // Lies under the open panel. Without it the top bar keeps clicks on its
+        // empty parts to itself since GNOME 50, and they would not close the panel.
+        this._sheet = new St.Widget({reactive: true, visible: false});
+        Main.layoutManager.addTopChrome(this._sheet);
         Main.layoutManager.addTopChrome(this._shell);
         this._shoulders = [this._buildShoulder(false), this._buildShoulder(true)];
         this._buildTarget();
@@ -737,6 +741,7 @@ export class Notch {
         const monitor = Main.layoutManager.primaryMonitor;
         this._shell.visible = !!monitor && (this._shape === this._panel || !monitor.inFullscreen);
         this._target.visible = this._shell.visible && this._shape === this._pill;
+        this._sheet.visible = this._shape === this._panel;
     }
 
     /** Shows one shape, and grows or shrinks the notch to fit it. */
@@ -756,6 +761,8 @@ export class Notch {
         const monitor = Main.layoutManager.primaryMonitor;
         if (!monitor)
             return;
+        this._sheet.set_position(monitor.x, monitor.y);
+        this._sheet.set_size(monitor.width, monitor.height);
         const wide = shape !== this._pill;
         const width = wide
             ? Math.min(OPEN_WIDTH * this._scale, monitor.width)
@@ -833,6 +840,7 @@ export class Notch {
         this._backdrop = null;
         this._dateMenu.container.disconnect(this._clockPlaceId);
         this._target.destroy();
+        this._sheet.destroy();
         this._shoulders.forEach(shoulder => shoulder.destroy());
         this._shell.destroy();
         this._shell = null;
