@@ -38,6 +38,9 @@ PANEL_MARGIN = 18
 # The curves that join the notch to the screen edge.
 SHOULDER = 12
 MORPH_MS = 260
+# A second click at the same place, within this time, is part of a double click.
+DOUBLE_SECONDS = 0.5
+DOUBLE_REACH = 24
 CARD_MS = 6000
 PICTURES = (".jpg", ".jpeg", ".png", ".webp", ".gif")
 
@@ -398,6 +401,7 @@ class Notch(Gtk.ApplicationWindow):
         self.tab = "todo"
         self.shape = "pill"
         self.size = None
+        self.opened_at = -math.inf, 0, 0
         self.morph_id = self.card_id = self.blur_id = self.progress_id = 0
         self.wayland = "Wayland" in type(Gdk.Display.get_default()).__name__
 
@@ -428,6 +432,9 @@ class Notch(Gtk.ApplicationWindow):
         # After the focused widget, so input methods see their keys first.
         self.connect_after("key-press-event", self._key)
         self.connect("button-press-event", self._pressed)
+        # Buttons take their presses before the window sees them. The whole
+        # closed notch, also around the button, opens as soon as one goes down.
+        self.shapes["pill"].connect("button-press-event", self._open_on_press)
         self.connect("focus-in-event", self._focus_in)
         self.connect("focus-out-event", self._focus_out)
         self.set_theme(self.settings.theme, save=False)
@@ -481,7 +488,7 @@ class Notch(Gtk.ApplicationWindow):
         scroll.add(self.note_box)
         card = Gtk.EventBox(visible_window=False, above_child=True)
         card.add(scroll)
-        card.connect("button-release-event", lambda *_: self.open_panel("phone"))
+        card.connect("button-press-event", self._open_on_press, "phone")
         return card
 
     def _build_note_text(self, app, title, text, when=""):
@@ -502,6 +509,8 @@ class Notch(Gtk.ApplicationWindow):
             button = make_button(
                 make_column(make_icon(tab, 18), label, spacing=4), lambda t=tab: self.select_tab(t), "tab")
             button.get_accessible().set_name(name)
+            # The second half of a double click on the closed notch lands here.
+            button.connect("button-press-event", lambda _, event: self._is_double_click(event))
             self.tabs[tab] = button, label
             tabs.add(button)
         self.pages = Gtk.Stack(vhomogeneous=False)
@@ -1048,7 +1057,27 @@ class Notch(Gtk.ApplicationWindow):
             return True
         return False
 
+    def _open_on_press(self, _widget, event, tab=None):
+        if event.button != Gdk.BUTTON_PRIMARY:
+            return False
+        self.opened_at = time.monotonic(), *self._from_middle(event)
+        self.open_panel(tab)
+        return True
+
+    def _from_middle(self, event):
+        """Where a press was, from the top middle of the screen. Wayland only tells
+        the place in the window, which grows but stays in the middle."""
+        left, top = self.get_position()
+        return event.x_root - left - self.get_allocated_width() / 2, event.y_root - top
+
+    def _is_double_click(self, event):
+        """Whether this is the second half of a click that opened the notch."""
+        opened, *place = self.opened_at
+        return time.monotonic() - opened < DOUBLE_SECONDS and math.dist(place, self._from_middle(event)) <= DOUBLE_REACH
+
     def _pressed(self, _widget, event):
+        if self.shape in ("pill", "files"):
+            return self._open_on_press(None, event)
         # During the X11 grab, clicks elsewhere arrive here with outside coordinates.
         x, y = event.x_root, event.y_root
         left, top = self.get_position()
