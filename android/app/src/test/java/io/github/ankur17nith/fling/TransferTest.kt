@@ -24,6 +24,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.random.Random
 
 /** Runs the phone's code against the real Linux program, given in FLING_BIN. */
@@ -130,6 +131,23 @@ class TransferTest {
         PhoneNotifications.setOn(app, true)
         wait()
         assertTrue(state.exists())
+    }
+
+    @Test fun theLaptopTakesText() {
+        // Without a notch, texts become files.
+        LaptopClient(laptop).sendText("127.0.0.1", "नमस्ते\n\"two\"")
+        assertEquals("नमस्ते\n\"two\"", File(inbox, "Text from phone.txt").readText())
+        val long = "x".repeat(Texts.LONGEST + 1)
+        LaptopClient(laptop).sendText("127.0.0.1", long)
+        assertEquals(long, File(inbox, "Shared text.txt").readText())
+    }
+
+    @Test fun waitingForFilesCanBeStopped() {
+        val client = LaptopClient(laptop)
+        val began = System.nanoTime()
+        thread { Thread.sleep(700); client.stopWaiting() }
+        assertThrows(IOException::class.java) { client.waitForFiles("127.0.0.1", "0123456789abcdef") }
+        assertTrue(System.nanoTime() - began < 10_000_000_000)
     }
 
     @Test fun ignoresOtherLinks() {
