@@ -1,4 +1,4 @@
-// Fling receives files that you hold on your Android phone.
+// Fling receives files that you send from your Android phone.
 package main
 
 import (
@@ -15,7 +15,7 @@ import (
 	qrcode "github.com/skip2/go-qrcode"
 )
 
-const usage = `Fling: hold a photo on your phone, get it on your laptop.
+const usage = `Fling: send photos and files from your phone to your laptop.
 
   fling install      start now and at every login
   fling pair         show the QR code to scan with the phone
