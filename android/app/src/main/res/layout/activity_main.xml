@@ -65,6 +65,17 @@
         android:textSize="15sp"
         android:visibility="gone" />
 
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/receive"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:paddingHorizontal="20dp"
+        android:text="@string/receive"
+        android:textColor="@color/text"
+        android:textSize="15sp"
+        android:visibility="gone" />
+
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -103,6 +114,13 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/files" />
+
+            <Button
+                android:id="@+id/text"
+                style="@style/Widget.Fling.Source"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/text" />
         </LinearLayout>
     </HorizontalScrollView>
 

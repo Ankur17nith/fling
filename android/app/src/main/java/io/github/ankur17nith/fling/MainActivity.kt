@@ -5,8 +5,10 @@ import android.Manifest.permission.READ_EXTERNAL_STORAGE
 import android.Manifest.permission.READ_MEDIA_IMAGES
 import android.Manifest.permission.READ_MEDIA_VIDEO
 import android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+import android.Manifest.permission.WRITE_EXTERNAL_STORAGE
 import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
+import android.content.DialogInterface
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -14,7 +16,9 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
+import android.view.WindowManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.addCallback
@@ -45,6 +49,7 @@ class MainActivity : AppCompatActivity() {
     private val empty by lazy { findViewById<View>(R.id.empty) }
     private val emptyText by lazy { findViewById<TextView>(R.id.empty_text) }
     private val notifications by lazy { findViewById<MaterialSwitch>(R.id.notifications) }
+    private val receive by lazy { findViewById<MaterialSwitch>(R.id.receive) }
     private val allow by lazy { findViewById<Button>(R.id.allow) }
     private val gallery by lazy { findViewById<Button>(R.id.gallery) }
     private val photos by lazy { findViewById<View>(R.id.photos) }
@@ -96,10 +101,12 @@ class MainActivity : AppCompatActivity() {
         gallery.setOnClickListener { if (canReadPhotos()) chooseShelf() else askPhotos.launch(photoPermissions()) }
         photos.setOnClickListener { openGooglePhotos() }
         limited.setOnClickListener { askPhotos.launch(photoPermissions()) }
+        findViewById<View>(R.id.text).setOnClickListener { writeText() }
         findViewById<View>(R.id.files).setOnClickListener { pick.launch(arrayOf("*/*")) }
         findViewById<View>(R.id.pair).setOnClickListener { showPairing() }
         findViewById<View>(R.id.todo).setOnClickListener { startActivity(Intent(this, TodoActivity::class.java)) }
         notifications.setOnClickListener { switchNotifications(notifications.isChecked) }
+        receive.setOnClickListener { ReceiveService.setOn(this, receive.isChecked) }
         TodoSyncJob.schedule(this)
         if (savedInstanceState == null) openLink(intent)
     }
@@ -112,6 +119,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         showLaptop()
+        ReceiveService.update(this)
         photos.isVisible = PickFromPhotos.isInstalled(this)
         refresh()
     }
@@ -129,6 +137,8 @@ class MainActivity : AppCompatActivity() {
         if (on && !allowed) PhoneNotifications.setOn(this, false)
         notifications.isChecked = on && allowed
         notifications.isVisible = laptop != null
+        receive.isChecked = ReceiveService.isOn(this)
+        receive.isVisible = laptop != null
     }
 
     private fun switchNotifications(on: Boolean) {
@@ -235,6 +245,35 @@ class MainActivity : AppCompatActivity() {
         adapter.clearSelection()
     }
 
+    private fun writeText() {
+        if (Laptop.load(this) == null) return showPairing()
+        val view = layoutInflater.inflate(R.layout.dialog_text, null)
+        val field = view.findViewById<EditText>(R.id.text)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.text_title)
+            .setView(view)
+            .setPositiveButton(R.string.send) { _, _ ->
+                val text = field.text.toString()
+                if (text.isNotBlank()) {
+                    Toast.makeText(this, R.string.sending_text, Toast.LENGTH_SHORT).show()
+                    SendService.start(this, emptyList(), text)
+                }
+            }
+            .setNeutralButton(R.string.paste_text, null)
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.show()
+        // Set here, so that pasting leaves the dialog open.
+        dialog.getButton(DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
+            field.text.replace(field.selectionStart.coerceAtLeast(0), field.selectionEnd.coerceAtLeast(0), copiedText().orEmpty())
+        }
+        field.requestFocus()
+    }
+
+    private fun copiedText(): String? = getSystemService(ClipboardManager::class.java).primaryClip
+        ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+
     private fun showPairing() {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.pair)
@@ -243,8 +282,7 @@ class MainActivity : AppCompatActivity() {
                 scan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setBeepEnabled(false).setPrompt(""))
             }
             .setNeutralButton(R.string.paste) { _, _ ->
-                val clip = getSystemService(ClipboardManager::class.java).primaryClip
-                val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+                val text = copiedText()
                 if (text.isNullOrBlank()) toast(getString(R.string.paste_empty)) else offerPairing(text)
             }
             .setNegativeButton(R.string.cancel, null)
@@ -261,6 +299,7 @@ class MainActivity : AppCompatActivity() {
                 Laptop.save(this, laptop)
                 TodoSyncJob.schedule(this)
                 PhoneNotifications.resend()
+                ReceiveService.update(this)
                 showLaptop()
                 toast(getString(R.string.paired, laptop.name))
                 if (Build.VERSION.SDK_INT >= 33 && !granted(POST_NOTIFICATIONS)) askNotifications.launch(POST_NOTIFICATIONS)
@@ -277,6 +316,8 @@ class MainActivity : AppCompatActivity() {
     private fun photoPermissions(): Array<String> = when {
         Build.VERSION.SDK_INT >= 34 -> arrayOf(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_MEDIA_VISUAL_USER_SELECTED)
         Build.VERSION.SDK_INT >= 33 -> arrayOf(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO)
+        // Older versions also need this to save files from the laptop.
+        Build.VERSION.SDK_INT < 29 -> arrayOf(READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE)
         else -> arrayOf(READ_EXTERNAL_STORAGE)
     }
 
