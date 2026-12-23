@@ -170,6 +170,8 @@ If the laptop's address changes, the phone asks the local network for it and che
 
 **A to-do from the notch is not on the phone yet.** The phone starts every sync. Open the to-do list on the phone to sync at once.
 
+**The phone says App not installed.** In some countries, Google Play Protect blocks apps that can read notifications when they come from a browser, chat app or file manager. Install it from the laptop over USB instead: turn on USB debugging on the phone, then run `adb install -r fling.apk`. The same message appears when an older Fling was signed with another key; uninstall that one first.
+
 **Notifications arrive late or not at all.** Some phones stop apps in the background. In the phone's settings, set Fling's battery use to **Unrestricted**. On GNOME, Do Not Disturb stops the pop-ups, but the list still fills.
 
 **A player does not show up under Music.** It has to support MPRIS. Most do, but some need a plugin for it, such as mpv with `mpv-mpris`. Spotify and browsers work as they are.
