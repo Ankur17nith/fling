@@ -4,59 +4,44 @@
 
 # Fling
 
-**Send photos, videos, files and text between your Android phone and your Linux laptop, both ways. Keep one to-do list on both.**
+**Your Android phone and your Linux laptop, working as one.**
+
+Send photos, files and text both ways, share a to-do list, and see it all in a notch at the top of your screen.<br>
+Over your own Wi-Fi. No account, no cloud.
 
 [![Build](https://github.com/Ankur17nith/fling/actions/workflows/build.yml/badge.svg)](https://github.com/Ankur17nith/fling/actions/workflows/build.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-black)](LICENSE)
+[![Contributions welcome](https://img.shields.io/badge/contributions-welcome-ff5a36)](#contributing)
 
-<img src="docs/screens.png" width="760" alt="The app's gallery, three photos and videos chosen to send, and the dark theme">
-
-</div>
-
-## What it does
-
-- **Choose and send.** Tap as many photos and videos as you like, then press Send. Tap **Gallery** to see only one album or only videos.
-- **Send from Google Photos.** Also those that are only backed up online, when the phone has internet.
-- **Send from other apps.** Use Share → Send to laptop.
-- **Send any file.** Pick documents, music or archives with Files.
-- **Send from the laptop to the phone.** Use the notch, the right-click menu of your file manager, or the terminal. Photos and videos land in the phone's gallery, other files in its downloads.
-- **Send text both ways.** Links, codes, addresses or notes: copy them on the other side with one tap, or open a link at once.
-- **Share one to-do list.** Write a to-do on the phone in class, and tick it off in the notch on your laptop.
-- **Read phone notifications** in the notch, with a switch to turn them off at any time.
-- **Control your music** from the notch.
-- **See your LeetCode and Codeforces stats** in the notch.
-- **Stay local.** Files, texts, to-dos and notifications travel straight over your Wi-Fi or hotspot. No account, no cloud.
-
-It needs Android 7 or newer and a Linux desktop on x86-64 or ARM64. It does not depend on a particular distribution or desktop environment.
-
-## The notch
+[Get started](#get-started) · [Use it](#use-it) · [Troubleshooting](#troubleshooting) · [Contributing](#contributing)
 
 <img src="docs/notch.png" width="760" alt="The closed notch while music plays, and its to-do, music, phone and code pages in the Glass, Frost, Dusk and Ink themes">
 
-The notch hangs from the top edge of the screen, like the one of a phone. Closed, it shows the time and how many to-dos are left. While music plays, it shows the album cover and moving bars.
+</div>
 
-**Click it to open it.** The very top edge of the screen works too. Pick an option, and only that page is shown:
+## Features
 
-- **To-do:** type and press Enter to add one, click one to tick it off, or click its × to delete it. **Super+T** opens this page at once.
-- **Music:** play, pause, skip, or click the bar to jump within the song. It works with Spotify, YouTube in a browser, and most other players.
-- **Phone:** type a text and press Enter to send it, or press **Send files**. The last text from your phone and its notifications are below, with a switch to turn the notifications off.
-- **Code:** your LeetCode and Codeforces solved problems, streak and rating. Click a card to open your profile.
-- **Settings:** the theme. Glass (clear and dark) and Frost (clear and light) let your wallpaper show through, open or closed. Ink, Paper and Dusk are solid.
+| Feature | What you get |
+|---|---|
+| **Send both ways** | Photos, videos and any other file, at full quality |
+| **Share text** | Send a link, a code or a note, and copy or open it on the other side |
+| **One to-do list** | Write it on the phone in class, tick it off on the laptop. Works offline too |
+| **Phone notifications** | Read them on the laptop, and switch them off at any time |
+| **Music** | Control Spotify, YouTube and most other players |
+| **Coding stats** | Your LeetCode and Codeforces progress at a glance |
+| **Themes** | Glass, Frost, Ink, Paper and Dusk |
 
-Photos, texts and new notifications from your phone pop up in the notch for a few seconds.
-
-On GNOME 46 to 51 the notch takes the place of the clock, and Settings has a button for the usual calendar. On other desktops it is a separate window at the top of the screen.
-
-The notch is optional. Sending files works without it.
+**Works with** Android 7 or newer, and any Linux desktop on x86-64 or ARM64. On GNOME 46 to 51 the notch takes the place of the clock. On KDE Plasma, Hyprland, Sway, Xfce and others it is a small window at the top. The notch is optional; sending works without it.
 
 ## Get started
 
-### 1. Get the files
+### 1. Download
 
-Open the latest successful run on the [Actions page](https://github.com/Ankur17nith/fling/actions/workflows/build.yml) while signed in to GitHub, and download the `fling` artifact. You can also [build it yourself](#build-from-source).
+Sign in to GitHub, open the latest successful run on the [Actions page](https://github.com/Ankur17nith/fling/actions/workflows/build.yml), and download the `fling` artifact. Unpack it and open a terminal in that folder. You can also [build it yourself](#build-from-source).
 
 ### 2. Set up the laptop
 
-In the folder with the downloaded files (on ARM64, use `fling-linux-arm64`):
+On ARM64, use `fling-linux-arm64` instead.
 
 ```bash
 install -Dm755 fling-linux-amd64 ~/.local/bin/fling
@@ -64,67 +49,69 @@ install -Dm755 fling-linux-amd64 ~/.local/bin/fling
 ~/.local/bin/fling pair
 ```
 
-`install` starts Fling at every login. `pair` shows a QR code.
+Fling now starts at every login, and the terminal shows a QR code.
 
 ### 3. Set up the phone
 
-Install `fling.apk`, tap **Pair**, and scan the code. Without a camera, use **Paste link** instead.
+Install `fling.apk`, tap **Pair** and scan the code. If the phone refuses to install it, see [Troubleshooting](#troubleshooting).
 
-Choose photos and videos and press **Send**. They arrive in `Downloads/Fling`. Tap **To-do** in the app for the list, or long-press the app's icon and choose **New to-do**. The × next to a to-do deletes it, and **Undo** brings it back.
-
-To send text, tap **Text** in the app, or select text in any app and use Share → Send to laptop.
-
-The phone also stays ready to receive from the laptop, and shows a quiet notification while it does. Turn off **Receive from laptop** in the app to stop that. Many phones, such as Xiaomi, stop apps in the background: in the phone's settings, allow **Autostart** for Fling and set its battery use to **No restrictions**.
+Many phones, such as Xiaomi, stop apps in the background. To receive files at any time, allow **Autostart** for Fling and set its battery use to **No restrictions** in the phone's settings.
 
 ### 4. Add the notch
-
-In the folder with the downloaded files, or in a copy of this repository:
 
 ```bash
 sh notch/install.sh
 ```
 
-**On GNOME,** log out and back in, then press Super+T.
+- **GNOME:** log out and back in, then press **Super+T**.
+- **Other desktops:** the script tells you if a package is missing. Then bind `~/.local/bin/fling-notch --toggle` to a shortcut.
+- **Sway and Hyprland:** also start `~/.local/bin/fling-notch` in your config, because they skip the autostart folder. On Hyprland, a layer rule for the namespace `fling-notch` adds blur behind the glass.
 
-**On other desktops,** the script tells you if a package is missing. Then bind this command to a shortcut:
+## Use it
+
+<img src="docs/screens.png" width="760" alt="The app's gallery, three photos and videos chosen to send, and the dark theme">
+
+### Phone to laptop
+
+- **Photos and videos:** tap the ones you want, then press **Send**. **Gallery** shows a single album, and **Google Photos** also has those that are only backed up online.
+- **Files and text:** tap **Files** or **Text**.
+- **From any other app:** use Share → **Send to laptop**.
+
+Files arrive in `Downloads/Fling`. Text pops up in the notch, ready to copy.
+
+### Laptop to phone
+
+- **In the notch:** open **Phone**, then press **Send files**, or type a text and press Enter.
+- **In the file manager:** right-click a file and choose **Send to phone**. In Files, Nemo and Caja it is under **Scripts**.
+- **In a terminal:** `fling send photo.jpg` or `fling text "See you at 5"`.
+
+Photos and videos land in the phone's gallery, other files in its downloads, and text in a notification. If the phone is not connected, they wait until you open Fling there, or until the laptop program stops.
+
+### The notch
+
+Click it to open it, and click anywhere else to close it.
+
+| Page | What you can do |
+|---|---|
+| **To-do** | Type and press Enter to add one, click it to tick it off, click × to delete it. **Super+T** opens this page |
+| **Music** | Play, pause, skip, or click the bar to jump within the song |
+| **Phone** | Send files and text, read the last text from the phone, and see its notifications |
+| **Code** | See your solved problems, streak and rating. Click a card to open your profile |
+| **Settings** | Choose a theme. On GNOME, open the usual calendar |
+
+### Coding stats
+
+Give your public username once. Fling never needs a password.
 
 ```bash
-~/.local/bin/fling-notch --toggle
-```
-
-Sway and Hyprland do not start programs from the autostart folder, so start `~/.local/bin/fling-notch` in their config. For blur behind the glass on Hyprland, add a layer rule for the namespace `fling-notch`.
-
-### Send from the laptop
-
-- **In the notch:** open **Phone** and press **Send files**, or type a text and press Enter.
-- **In the file manager:** right-click the files and choose **Send to phone**. In Files, Nemo and Caja it is under **Scripts**. `fling install` adds this for the file managers it finds.
-- **In a terminal:**
-
-```bash
-fling send photo.jpg notes.pdf
+fling stats leetcode YOUR_USERNAME
 ```
 
 ```bash
-fling text "See you at 5"
+fling stats codeforces YOUR_HANDLE
 ```
 
-If the phone is not connected, they wait until you open Fling there. They are forgotten when the laptop program stops.
-
-### 5. Add your coding stats
-
-Give your usernames once, for either site or both:
-
-```bash
-~/.local/bin/fling stats leetcode YOUR_USERNAME
-```
-
-```bash
-~/.local/bin/fling stats codeforces YOUR_HANDLE
-```
-
-The cards appear in the notch at once.
-
-### 6. Show phone notifications
+### Phone notifications
 
 1. In the app, turn on **Show notifications on laptop**.
 2. Tap **Open settings** and allow Fling to read notifications.
@@ -137,7 +124,7 @@ On Android 13 and newer, the setting may be greyed out or called restricted, bec
 
 The **Phone notifications** switch then appears in the notch. On Android 12 and newer, the same settings screen lets you choose which apps Fling can read.
 
-## Commands
+### All commands
 
 | Command | What it does |
 |---|---|
@@ -156,71 +143,122 @@ The **Phone notifications** switch then appears in the notch. On Android 12 and 
 
 After `dir` or `reset`, run `fling install` again to apply the change.
 
-## How it works
-
-```mermaid
-sequenceDiagram
-    participant L as Laptop
-    participant P as Phone
-    L->>P: QR code: address, certificate fingerprint, secret
-    Note over P: Choose and press Send
-    P->>L: Check the certificate, then show the secret
-    P->>L: Send the file over TLS
-    L->>L: Save it and show a notification
-```
-
-To receive, the phone keeps a connection to the laptop open and asks what is waiting. So the phone always starts the connection, and nothing on it can be reached from the network. With several phones paired, the first one that is connected takes the files.
-
-The phone and the laptop each keep the whole to-do list, so both work offline. The phone syncs when you open the list or change something, and about every 15 minutes in the background. If both changed the same to-do, the newer change wins, except that a deleted to-do stays deleted. Ticked to-dos disappear the next day.
-
-The phone sends its current notifications whenever they change. Clearing one in the notch does not clear it on the phone. Silent notifications, music players and downloads are left out. With the notch's switch off, the phone still sends them, but the laptop shows nothing. The switch in the app stops the sending.
-
-Music controls use MPRIS, the standard way to control players on Linux. When a player gives a web address for the album cover, as Spotify does, Fling downloads that picture and keeps only the latest one, in `~/.cache/fling`.
-
-Coding stats come straight from leetcode.com and codeforces.com, every 30 minutes and when you open the notch. They use your public profile, so Fling never needs a password. Without a username, Fling contacts neither site. The streak counts days with a submission. LeetCode's day starts at midnight UTC, and "at risk" means there is no submission yet today.
-
-If the laptop's address changes, the phone asks the local network for it and checks the certificate again.
-
-## Security
-
-- The phone sends only to the laptop whose certificate was in the QR code.
-- The laptop accepts files, to-dos and notifications only from phones that have the secret in that code, so **keep the code private**.
-- Sent files stay where they are on the laptop; Fling keeps no copy. Texts are kept in memory only, except that a text from the phone is saved as a file when there is no notch to show it.
-- Received files never replace existing ones, and are never opened automatically. An interrupted transfer leaves no half file.
-- Notifications can hold private messages and codes. The laptop keeps them in memory only and never writes them to disk. Anyone who can see your screen can read them, so use the switch before you present.
-- The pairing secret is left out of Android backups.
-
 ## Troubleshooting
 
-**The phone cannot reach the laptop.** Both must be on the same network. Some college, office and guest networks block devices from talking to each other. Use your phone's hotspot there.
+<details>
+<summary><b>The phone cannot reach the laptop</b></summary>
 
-**It still cannot reach it.** Allow TCP and UDP port 47823 in your firewall.
+Both must be on the same network. Some college, office and guest networks block devices from talking to each other. Use your phone's hotspot there.
 
-**Files from the laptop do not arrive.** Open Fling on the phone; that connects it again. If it helps only for a while, the phone stops apps in the background: allow **Autostart** and set the battery use to **No restrictions** (Xiaomi) or **Unrestricted**.
+If they are on the same network, allow TCP and UDP port 47823 in the laptop’s firewall.
 
-**Send to phone is missing from the right-click menu.** Run `fling install` again, and restart the file manager. In Files, look under **Scripts**. It takes files, not folders.
+</details>
 
-**A to-do from the notch is not on the phone yet.** The phone starts every sync. Open the to-do list on the phone to sync at once.
+<details>
+<summary><b>Files from the laptop do not arrive</b></summary>
 
-**The phone says App not installed.** In some countries, Google Play Protect blocks apps that can read notifications when they come from a browser, chat app or file manager. Install it from the laptop over USB instead: turn on USB debugging on the phone, then run `adb install -r fling.apk`. The same message appears when an older Fling was signed with another key; uninstall that one first.
+Open Fling on the phone; that connects it again. If it helps only for a while, the phone stops apps in the background: allow **Autostart** and set the battery use to **No restrictions** (Xiaomi) or **Unrestricted**.
 
-**Notifications arrive late or not at all.** Some phones stop apps in the background. In the phone's settings, set Fling's battery use to **Unrestricted**. On GNOME, Do Not Disturb stops the pop-ups, but the list still fills.
+</details>
 
-**A player does not show up under Music.** It has to support MPRIS. Most do, but some need a plugin for it, such as mpv with `mpv-mpris`. Spotify and browsers work as they are.
+<details>
+<summary><b>Send to phone is missing from the right-click menu</b></summary>
 
-**The notch says Fling is not running.** Run `fling install`.
+Run `fling install` again, and restart the file manager. In Files, look under **Scripts**. It takes files, not folders.
 
-**Stats say "Not loaded".** Check the internet connection, then run `fling stats` to see the reason. LeetCode has no official API for this, so a change on their side can break it.
+</details>
 
-**To remove the notch,** run `gnome-extensions uninstall fling@ankur17nith.github.io` on GNOME. On other desktops, delete `~/.local/bin/fling-notch`, `~/.config/autostart/fling-notch.desktop` and the `fling-*` icons in `~/.local/share/icons/hicolor/scalable/actions`.
+<details>
+<summary><b>A to-do from the notch is not on the phone yet</b></summary>
 
-**No notification on the laptop.** With the notch, files show up there instead. Without it, install `notify-send`, usually packaged as `libnotify` or `libnotify-bin`. Files arrive without it too.
+The phone starts every sync. Open the to-do list on the phone to sync at once.
 
-**The app does not show all my photos.** You may have allowed only some. Tap the line above the photos, or allow all photos and videos for Fling in the phone's settings. Photos that are only in Google Photos appear under **Google Photos**.
+</details>
 
-**How do I send from WhatsApp or Instagram?** Open the photo there and use Share → Send to laptop.
+<details>
+<summary><b>The phone says App not installed</b></summary>
 
-## Build from source
+In some countries, Google Play Protect blocks apps that can read notifications when they come from a browser, chat app or file manager. Install it from the laptop over USB instead: turn on USB debugging on the phone, then run `adb install -r fling.apk`. The same message appears when an older Fling was signed with another key; uninstall that one first.
+
+</details>
+
+<details>
+<summary><b>Notifications arrive late or not at all</b></summary>
+
+Some phones stop apps in the background. In the phone's settings, set Fling's battery use to **Unrestricted**. On GNOME, Do Not Disturb stops the pop-ups, but the list still fills.
+
+</details>
+
+<details>
+<summary><b>A player does not show up under Music</b></summary>
+
+It has to support MPRIS. Most do, but some need a plugin for it, such as mpv with `mpv-mpris`. Spotify and browsers work as they are.
+
+</details>
+
+<details>
+<summary><b>The notch says Fling is not running</b></summary>
+
+Run `fling install`.
+
+</details>
+
+<details>
+<summary><b>Stats say "Not loaded"</b></summary>
+
+Check the internet connection, then run `fling stats` to see the reason. LeetCode has no official API for this, so a change on their side can break it.
+
+</details>
+
+<details>
+<summary><b>How do I remove Fling or the notch?</b></summary>
+
+To stop Fling, run `fling uninstall`.
+
+To remove the notch, run `gnome-extensions uninstall fling@ankur17nith.github.io` on GNOME. On other desktops, delete `~/.local/bin/fling-notch`, `~/.config/autostart/fling-notch.desktop` and the `fling-*` icons in `~/.local/share/icons/hicolor/scalable/actions`.
+
+</details>
+
+<details>
+<summary><b>No notification on the laptop</b></summary>
+
+With the notch, files show up there instead. Without it, install `notify-send`, usually packaged as `libnotify` or `libnotify-bin`. Files arrive without it too.
+
+</details>
+
+<details>
+<summary><b>The app does not show all my photos</b></summary>
+
+You may have allowed only some. Tap the line above the photos, or allow all photos and videos for Fling in the phone's settings. Photos that are only in Google Photos appear under **Google Photos**.
+
+</details>
+
+<details>
+<summary><b>How do I send from WhatsApp or Instagram?</b></summary>
+
+Open the photo there and use Share → Send to laptop.
+
+</details>
+
+Still stuck? [Open an issue](https://github.com/Ankur17nith/fling/issues/new).
+
+## Contributing
+
+Fling is open to everyone. You do not have to write code to help.
+
+- **Found a bug?** [Open an issue](https://github.com/Ankur17nith/fling/issues/new) with your phone, Linux distribution and desktop, what you did, and what happened instead. A screenshot helps.
+- **Have an idea?** New features are welcome. [Tell me about it](https://github.com/Ankur17nith/fling/issues/new) and what you would use it for. Small ideas count too.
+- **Want to write code?** Pull requests are welcome. For something large, open an issue first, so we can agree on it before you spend time on it.
+- **Use another phone or desktop?** Reports from KDE Plasma, Hyprland and different phones are very useful, also when everything works.
+
+To send a pull request:
+
+1. Fork the repository and create a branch.
+2. Make your change, with a test where it makes sense.
+3. Run the tests below.
+4. Open the pull request and say what it changes and why.
+
+### Build from source
 
 You need Go 1.23 or newer, JDK 17 or newer, and the Android SDK.
 
@@ -250,17 +288,45 @@ FLING_BIN="$PWD/../linux/fling" ./gradlew testDebugUnitTest
 | `notch/desktop/` | The notch for other desktops, in Python with GTK |
 | `docs/` | Logo and screenshots |
 
-## Roadmap
+## How it works
 
-- [x] Choose and send, Google Photos, share menu, file picker
-- [x] Animated notch with themes, on GNOME and other desktops
-- [x] To-do list that syncs with the phone
-- [x] LeetCode and Codeforces stats in the notch
-- [x] Music controls in the notch
-- [x] Phone notifications in the notch, with an on/off switch
-- [x] Send files from the laptop to the phone
-- [x] Send text both ways
+<details>
+<summary><b>Pairing, sending and syncing</b></summary>
+
+```mermaid
+sequenceDiagram
+    participant L as Laptop
+    participant P as Phone
+    L->>P: QR code: address, certificate fingerprint, secret
+    Note over P: Choose and press Send
+    P->>L: Check the certificate, then show the secret
+    P->>L: Send the file over TLS
+    L->>L: Save it and show a notification
+```
+
+To receive, the phone keeps a connection to the laptop open and asks what is waiting. So the phone always starts the connection, and nothing on it can be reached from the network. With several phones paired, the first one that is connected takes the files.
+
+The phone and the laptop each keep the whole to-do list, so both work offline. The phone syncs when you open the list or change something, and about every 15 minutes in the background. If both changed the same to-do, the newer change wins, except that a deleted to-do stays deleted. Ticked to-dos disappear the next day.
+
+The phone sends its current notifications whenever they change. Clearing one in the notch does not clear it on the phone. Silent notifications, music players and downloads are left out. With the notch's switch off, the phone still sends them, but the laptop shows nothing. The switch in the app stops the sending.
+
+Music controls use MPRIS, the standard way to control players on Linux. When a player gives a web address for the album cover, as Spotify does, Fling downloads that picture and keeps only the latest one, in `~/.cache/fling`.
+
+Coding stats come straight from leetcode.com and codeforces.com, every 30 minutes and when you open the notch. They use your public profile, so Fling never needs a password. Without a username, Fling contacts neither site. The streak counts days with a submission. LeetCode's day starts at midnight UTC, and "at risk" means there is no submission yet today.
+
+If the laptop's address changes, the phone asks the local network for it and checks the certificate again.
+
+</details>
+
+## Security
+
+- The phone sends only to the laptop whose certificate was in the QR code.
+- The laptop accepts files, to-dos and notifications only from phones that have the secret in that code, so **keep the code private**.
+- Sent files stay where they are on the laptop; Fling keeps no copy. Texts are kept in memory only, except that a text from the phone is saved as a file when there is no notch to show it.
+- Received files never replace existing ones, and are never opened automatically. An interrupted transfer leaves no half file.
+- Notifications can hold private messages and codes. The laptop keeps them in memory only and never writes them to disk. Anyone who can see your screen can read them, so use the switch before you present.
+- The pairing secret is left out of Android backups.
 
 ## Licence
 
-Fling is free to use, change and share under the [MIT Licence](LICENSE).
+Made by [Ankur Gupta](https://github.com/Ankur17nith). Fling is free to use, change and share under the [MIT Licence](LICENSE).
