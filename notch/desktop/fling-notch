@@ -10,6 +10,7 @@ COSMIC, labwc, ...). On X11 it is a dock window (Xfce, Cinnamon, MATE, i3, ...).
 import json
 import math
 import os
+import re
 import sys
 import time
 
@@ -42,6 +43,7 @@ MORPH_MS = 260
 DOUBLE_SECONDS = 0.5
 DOUBLE_REACH = 24
 CARD_MS = 6000
+LINK = re.compile(r"https?://[^\s/]\S*", re.IGNORECASE)
 PICTURES = (".jpg", ".jpeg", ".png", ".webp", ".gif")
 
 TABS = {"todo": "To-do", "music": "Music", "phone": "Phone", "code": "Code", "settings": "Settings"}
@@ -163,12 +165,16 @@ class Service:
         self._load_stats()
         self._load_notes()
         self.load_music()
+        self._load_outbox()
+        self._call("GetText", None, lambda result: self.notch.set_text(result[0]))
 
     def _stopped(self):
         self.notch.set_todos(None)
         self.notch.set_stats([])
         self.notch.set_notes(False, False, [])
         self.notch.set_music(None)
+        self.notch.set_outbox(False, [])
+        self.notch.set_text("")
 
     def _signal(self, _bus, _sender, _path, _interface, name, args):
         if name == "TodosChanged":
@@ -183,6 +189,12 @@ class Service:
             self._load_notes()
         elif name == "NotificationArrived":
             self.notch.show_note(*args.unpack())
+        elif name == "OutboxChanged":
+            self._load_outbox()
+        elif name == "TextReceived":
+            self.notch.set_text(args.unpack()[0], new=True)
+        elif name == "Message":
+            self.notch.show_message(*args.unpack())
 
     def refresh(self):
         self._call("GetTodos", None, lambda result: self.notch.set_todos(result[0]))
@@ -214,6 +226,23 @@ class Service:
 
     def clear_notifications(self, keys):
         self._call("ClearNotifications", GLib.Variant("(as)", (keys,)), lambda _: None)
+
+    def _load_outbox(self):
+        self._call("GetOutbox", None, lambda result: self.notch.set_outbox(*result))
+
+    def send_text(self, text, on_sent):
+        self._call("SendText", GLib.Variant("(s)", (text,)), lambda _: on_sent())
+
+    def choose_files(self):
+        """Opens the file window of the desktop."""
+        self._call("ChooseFiles", None, lambda _: None)
+
+    def cancel_files(self):
+        self._call("CancelFiles", None, lambda _: None)
+
+    def clear_text(self):
+        self.notch.set_text("")
+        self._call("ClearText", None, lambda _: None)
 
     def refresh_stats(self):
         """Asks for newer stats. They arrive later, if they changed."""
@@ -270,6 +299,18 @@ def make_column(*children, spacing=0, **options):
     for child in children:
         box.add(child)
     return box
+
+
+def shorten(text, most=280, lines=6):
+    """The start of a text, short enough for the notch."""
+    parts = text.strip().split("\n")
+    start = "\n".join(parts[:lines])
+    return start if len(parts) <= lines and len(start) <= most else start[:most].rstrip() + "…"
+
+
+def as_link(text):
+    """The text as a web address, or None when it is anything else."""
+    return text.strip() if LINK.fullmatch(text.strip()) else None
 
 
 def make_icon(name, size):
@@ -396,6 +437,9 @@ class Notch(Gtk.ApplicationWindow):
         self.settings = Settings()
         self.todos = None
         self.files = []
+        self.text = ""
+        self.outbox = False, []
+        self.message = ""
         self.song = None
         self.song_at = 0
         self.tab = "todo"
@@ -419,7 +463,7 @@ class Notch(Gtk.ApplicationWindow):
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=MORPH_MS)
         self.stack.set_homogeneous(False)
         self.shapes = {"pill": self._build_pill(), "files": self._build_files(),
-                       "note": self._build_note_card(), "panel": self._build_panel()}
+                       "note": self._build_note_card(), "text": self._build_text_card(), "panel": self._build_panel()}
         for name, widget in self.shapes.items():
             self.stack.add_named(widget, name)
         # A layout may be smaller than its child, which the morph relies on.
@@ -443,6 +487,8 @@ class Notch(Gtk.ApplicationWindow):
         self.show_all()
         self.set_todos(None)
         self.set_notes(False, False, [])
+        self.set_outbox(False, [])
+        self.set_text("")
         self.set_stats([])
         self.set_music(None)
         self.select_tab("todo")
@@ -482,14 +528,32 @@ class Notch(Gtk.ApplicationWindow):
     def _build_note_card(self):
         self.note_box = Gtk.Box(margin_start=20, margin_end=20, margin_top=12, margin_bottom=14,
                                 valign=Gtk.Align.START)
-        # GTK asks for the height that wrapped text needs at its narrowest. In a
-        # scrolled window it may be lower, and _target sets the right height.
-        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vscrollbar_policy=Gtk.PolicyType.EXTERNAL)
-        scroll.add(self.note_box)
         card = Gtk.EventBox(visible_window=False, above_child=True)
-        card.add(scroll)
+        card.add(self._loosen(self.note_box))
         card.connect("button-press-event", self._open_on_press, "phone")
         return card
+
+    def _build_text_card(self):
+        """Shows a text from the phone, or how sending went."""
+        self.text_title = make_label("", "strong")
+        self.text_open = make_button(Gtk.Label(label="Open"), lambda: self._open_link(), "action")
+        self.text_copy = make_button(Gtk.Label(label="Copy"), lambda: self._copy(), "action")
+        top = Gtk.Box(spacing=10)
+        top.pack_start(self.text_title, True, True, 0)
+        top.add(self.text_open)
+        top.add(self.text_copy)
+        self.text_body = make_label("", wrap=True)
+        self.text_box = make_column(top, self.text_body, spacing=6, margin_start=20, margin_end=18,
+                                    margin_top=14, margin_bottom=14, valign=Gtk.Align.START)
+        return self._loosen(self.text_box)
+
+    @staticmethod
+    def _loosen(box):
+        """GTK asks for the height that wrapped text needs at its narrowest. In a
+        scrolled window it may be lower, and _target sets the right height."""
+        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vscrollbar_policy=Gtk.PolicyType.EXTERNAL)
+        scroll.add(box)
+        return scroll
 
     def _build_note_text(self, app, title, text, when=""):
         """The app, who it is from, and the text of one notification."""
@@ -576,6 +640,30 @@ class Notch(Gtk.ApplicationWindow):
         return make_column(self.no_music, self.player)
 
     def _build_phone_page(self):
+        self.send_entry = Gtk.Entry(placeholder_text="Send text to your phone")
+        self.send_entry.connect("activate", lambda _: self._send_text())
+        send = Gtk.Box(spacing=10)
+        send.pack_start(self.send_entry, True, True, 0)
+        send.add(make_button(Gtk.Label(label="Send files"), self._choose_files, "action"))
+
+        self.status = make_label("", "muted")
+        self.cancel = make_button(Gtk.Label(label="Cancel"), lambda: self.service.cancel_files(), "action")
+        self.status_row = Gtk.Box(spacing=10)
+        self.status_row.pack_start(self.status, True, True, 0)
+        self.status_row.add(self.cancel)
+
+        self.received_open = make_button(Gtk.Label(label="Open"), lambda: self._open_link(), "action")
+        icon = Gtk.Image.new_from_icon_name("window-close-symbolic", Gtk.IconSize.MENU)
+        icon.set_pixel_size(12)
+        clear = make_button(icon, lambda: self.service.clear_text(), "action", "clear")
+        clear.get_accessible().set_name("Clear the text from your phone")
+        top = Gtk.Box(spacing=10)
+        top.pack_start(make_label("From your phone", "title"), True, True, 0)
+        for button in (self.received_open, make_button(Gtk.Label(label="Copy"), lambda: self._copy(), "action"), clear):
+            top.add(button)
+        self.received_text = make_label("", wrap=True)
+        self.received = make_column(top, self.received_text, spacing=4)
+
         self.phone_header = Gtk.Box(spacing=10)
         self.clear = make_button(
             Gtk.Label(label="Clear"), lambda: self.service.clear_notifications(self.note_keys), "action")
@@ -590,7 +678,8 @@ class Notch(Gtk.ApplicationWindow):
         self.note_list = make_column(spacing=2)
         self.note_scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.note_scroll.add(self.note_list)
-        return make_column(self.phone_header, self.phone_message, self.note_scroll, spacing=10)
+        return make_column(send, self.status_row, self.received, self.phone_header, self.phone_message,
+                           self.note_scroll, spacing=10)
 
     def _build_code_page(self):
         self.stats = Gtk.Box(spacing=8, homogeneous=True)
@@ -700,8 +789,9 @@ class Notch(Gtk.ApplicationWindow):
         if self.shape == "pill":
             return widget.get_preferred_width()[1], PILL_HEIGHT
         width = min(OPEN_WIDTH, self._monitor().width)
-        if self.shape == "note":
-            return width, self.note_box.get_preferred_height_for_width(width)[1]
+        for shape, box in (("note", self.note_box), ("text", self.text_box)):
+            if self.shape == shape:
+                return width, box.get_preferred_height_for_width(width)[1]
         # GTK overestimates a scrolled list of wrapped text, so measure it here.
         for scroll, content in ((self.scroll, self.list), (self.note_scroll, self.note_list)):
             height = content.get_preferred_height_for_width(width - 2 * PANEL_MARGIN)[1]
@@ -928,6 +1018,74 @@ class Notch(Gtk.ApplicationWindow):
         self.shapes["note"].get_accessible().set_name(", ".join((app, title, text)))
         self._show_card("note")
 
+    def set_outbox(self, connected, names):
+        """Shows what waits for the phone, and whether one is there to take it."""
+        self.outbox = connected, names
+        if names:
+            self.message = ""
+        self._update_share()
+
+    def set_text(self, text, new=False):
+        """Keeps the last text from the phone; a new one also shows up at once."""
+        self.text = text
+        self._update_share()
+        if new:
+            self._show_text("From your phone", text, True)
+
+    def show_message(self, title, text):
+        """Says how sending to the phone went."""
+        self.message = f"{title}: {text}"
+        self._update_share()
+        self._show_text(title, text, False)
+
+    def _show_text(self, title, text, can_copy):
+        if self.shape == "panel":
+            return
+        self.text_title.set_text(title)
+        self.text_body.set_text(shorten(text))
+        self.text_copy.set_visible(can_copy)
+        self.text_open.set_visible(can_copy and as_link(text) is not None)
+        self._show_card("text")
+
+    def _update_share(self):
+        connected, names = self.outbox
+        what = names[0] if len(names) == 1 else f"{len(names)} files"
+        status = (self.message if not names else f"Sending {what}" if connected
+                  else f"Open Fling on your phone to get {what}")
+        self.status.set_text(status)
+        self.status_row.set_visible(bool(status))
+        self.cancel.set_visible(bool(names))
+        self.received.set_visible(bool(self.text))
+        self.received_text.set_text(shorten(self.text))
+        self.received_open.set_visible(as_link(self.text) is not None)
+        if self.shape == "panel":
+            self._morph()
+
+    def _send_text(self):
+        text = self.send_entry.get_text()
+        if text.strip():
+            # Keep what was typed until it is on its way.
+            self.service.send_text(text, lambda: self.send_entry.set_text(""))
+
+    def _choose_files(self):
+        # The file window needs the keyboard, which the open notch holds.
+        self.close_panel()
+        self.service.choose_files()
+
+    def _copy(self):
+        Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(self.text, -1)
+        self._close_any()
+
+    def _open_link(self):
+        self._launch(as_link(self.text))
+        self._close_any()
+
+    def _close_any(self):
+        if self.shape == "panel":
+            self.close_panel()
+        else:
+            self._show_pill()
+
     def set_stats(self, cards):
         for card in self.stats.get_children():
             card.destroy()
@@ -1008,6 +1166,8 @@ class Notch(Gtk.ApplicationWindow):
         self.shape = "panel"
         self._update_pill()
         self._keyboard(True)
+        self.message = ""
+        self._update_share()
         self.select_tab(tab or self.tab)
         if self.todos is not None:
             self.service.refresh_stats()
@@ -1055,6 +1215,9 @@ class Notch(Gtk.ApplicationWindow):
         if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and self.entry.is_focus():
             self._submit()
             return True
+        if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and self.send_entry.is_focus():
+            self._send_text()
+            return True
         return False
 
     def _open_on_press(self, _widget, event, tab=None):
@@ -1076,8 +1239,8 @@ class Notch(Gtk.ApplicationWindow):
         return time.monotonic() - opened < DOUBLE_SECONDS and math.dist(place, self._from_middle(event)) <= DOUBLE_REACH
 
     def _pressed(self, _widget, event):
-        if self.shape in ("pill", "files"):
-            return self._open_on_press(None, event)
+        if self.shape in ("pill", "files", "text"):
+            return self._open_on_press(None, event, "phone" if self.shape == "text" else None)
         # During the X11 grab, clicks elsewhere arrive here with outside coordinates.
         x, y = event.x_root, event.y_root
         left, top = self.get_position()
