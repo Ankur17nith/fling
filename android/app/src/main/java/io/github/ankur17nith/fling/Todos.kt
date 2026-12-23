@@ -11,8 +11,21 @@ import java.util.Calendar
 import java.util.UUID
 
 /** One item on the shared list. Times are Unix milliseconds. */
-data class Todo(val id: String, val text: String, val done: Boolean, val created: Long, val updated: Long) {
-    fun newerThan(other: Todo) = updated > other.updated || (updated == other.updated && done && !other.done)
+data class Todo(
+    val id: String,
+    val text: String,
+    val done: Boolean,
+    val created: Long,
+    val updated: Long,
+    /** A deleted item stays without its text, so the laptop learns about it. */
+    val deleted: Boolean = false,
+) {
+    /**
+     * Tells which change wins. Deleting always does, so an item cannot come
+     * back from a device that had not heard of it yet.
+     */
+    fun newerThan(other: Todo) = if (deleted != other.deleted) deleted
+    else updated > other.updated || (updated == other.updated && done && !other.done)
 }
 
 /**
@@ -39,7 +52,7 @@ class Todos(file: File, private val now: () -> Long = System::currentTimeMillis)
             timeInMillis = now()
             for (field in listOf(Calendar.HOUR_OF_DAY, Calendar.MINUTE, Calendar.SECOND, Calendar.MILLISECOND)) set(field, 0)
         }.timeInMillis
-        val (done, open) = sorted().partition { it.done }
+        val (done, open) = sorted().filter { !it.deleted }.partition { it.done }
         return open + done.filter { it.updated >= midnight }
     }
 
@@ -55,10 +68,22 @@ class Todos(file: File, private val now: () -> Long = System::currentTimeMillis)
     @Synchronized
     fun setDone(id: String, done: Boolean) {
         val old = items[id] ?: return
-        if (old.done == done) return
+        if (old.deleted || old.done == done) return
         // Later than the change it replaces, even if the laptop's clock runs ahead.
         apply(listOf(old.copy(done = done, updated = maxOf(now(), old.updated + 1))))
     }
+
+    @Synchronized
+    fun delete(id: String) {
+        val old = items[id] ?: return
+        if (old.deleted) return
+        // An older Fling on the laptop does not know deleted. It shows this as
+        // done, and hides it the next day.
+        apply(listOf(old.copy(text = "Deleted", done = true, updated = maxOf(now(), old.updated + 1), deleted = true)))
+    }
+
+    /** Brings back a to-do that was just deleted, as a new one in the same place. */
+    fun restore(todo: Todo) = apply(listOf(todo.copy(id = UUID.randomUUID().toString(), updated = now())))
 
     /** Swaps lists with the laptop. Changes made meanwhile are kept. */
     fun sync(client: LaptopClient): Boolean {
@@ -102,6 +127,7 @@ class Todos(file: File, private val now: () -> Long = System::currentTimeMillis)
         JSONArray(sorted().map {
             JSONObject().put("id", it.id).put("text", it.text).put("done", it.done)
                 .put("created", it.created).put("updated", it.updated)
+                .apply { if (it.deleted) put("deleted", true) }
         }),
     ).toString()
 
@@ -109,7 +135,10 @@ class Todos(file: File, private val now: () -> Long = System::currentTimeMillis)
         val list = JSONObject(json).getJSONArray("todos")
         List(list.length()) { i ->
             list.getJSONObject(i).run {
-                Todo(getString("id"), getString("text"), getBoolean("done"), getLong("created"), getLong("updated"))
+                Todo(
+                    getString("id"), getString("text"), getBoolean("done"),
+                    getLong("created"), getLong("updated"), optBoolean("deleted"),
+                )
             }
         }
     } catch (e: JSONException) {

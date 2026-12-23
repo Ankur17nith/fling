@@ -17,6 +17,9 @@
     <string name="new_todo">New to-do</string>
     <string name="todo_hint">Add a to-do</string>
     <string name="todo_empty">Nothing to do. Add something and it shows up in your laptop’s notch.</string>
+    <string name="delete_todo">Delete %s</string>
+    <string name="todo_deleted">Deleted</string>
+    <string name="undo">Undo</string>
     <string name="todo_synced">Synced with %s</string>
     <string name="todo_waiting">Saved on this phone. Syncs when %s is on the same network.</string>
     <string name="todo_not_paired">Saved on this phone. Pair your laptop to sync.</string>

@@ -20,6 +20,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.snackbar.Snackbar
 import java.io.IOException
 import java.util.concurrent.Executors
 
@@ -27,7 +28,7 @@ class TodoActivity : AppCompatActivity() {
 
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var todos: Todos
-    private val adapter = TodoAdapter { todo, done -> change { setDone(todo.id, done) } }
+    private val adapter = TodoAdapter({ todo, done -> change { setDone(todo.id, done) } }, ::delete)
     private val status by lazy { findViewById<TextView>(R.id.status) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -81,6 +82,17 @@ class TodoActivity : AppCompatActivity() {
         sync()
     }
 
+    private fun delete(todo: Todo) {
+        change { delete(todo.id) }
+        Snackbar.make(findViewById(R.id.list), R.string.todo_deleted, Snackbar.LENGTH_LONG)
+            .setAnchorView(R.id.input)
+            .setAction(R.string.undo) { change { restore(todo) } }
+            .setBackgroundTint(ContextCompat.getColor(this, R.color.text))
+            .setTextColor(ContextCompat.getColor(this, R.color.background))
+            .setActionTextColor(ContextCompat.getColor(this, R.color.background))
+            .show()
+    }
+
     private fun show() {
         val list = todos.today()
         adapter.submitList(list)
@@ -110,10 +122,13 @@ class TodoActivity : AppCompatActivity() {
     }
 }
 
-private class TodoAdapter(private val onDone: (Todo, Boolean) -> Unit) :
+private class TodoAdapter(private val onDone: (Todo, Boolean) -> Unit, private val onDelete: (Todo) -> Unit) :
     ListAdapter<Todo, TodoAdapter.Holder>(Same) {
 
-    class Holder(val box: CheckBox) : RecyclerView.ViewHolder(box)
+    class Holder(row: View) : RecyclerView.ViewHolder(row) {
+        val box: CheckBox = row.findViewById(R.id.box)
+        val delete: View = row.findViewById(R.id.delete)
+    }
 
     object Same : DiffUtil.ItemCallback<Todo>() {
         override fun areItemsTheSame(a: Todo, b: Todo) = a.id == b.id
@@ -121,7 +136,7 @@ private class TodoAdapter(private val onDone: (Todo, Boolean) -> Unit) :
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-        Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_todo, parent, false) as CheckBox)
+        Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_todo, parent, false))
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val todo = getItem(position)
@@ -132,6 +147,10 @@ private class TodoAdapter(private val onDone: (Todo, Boolean) -> Unit) :
             paintFlags = if (todo.done) paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
             else paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
             setOnClickListener { onDone(todo, isChecked) }
+        }
+        holder.delete.apply {
+            contentDescription = context.getString(R.string.delete_todo, todo.text)
+            setOnClickListener { onDelete(todo) }
         }
     }
 }

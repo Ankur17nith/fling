@@ -105,6 +105,13 @@ class TransferTest {
         tablet.sync(client)
         phone.sync(client)
         assertEquals(listOf("from tablet" to false, "from phone" to true), phone.today().map { it.text to it.done })
+        tablet.delete(tablet.today()[0].id)
+        tablet.sync(client)
+        phone.setDone(phone.today()[0].id, true) // It had not heard of it yet.
+        phone.sync(client)
+        tablet.sync(client)
+        assertEquals(listOf("from phone"), phone.today().map { it.text })
+        assertEquals(listOf("from phone"), tablet.today().map { it.text })
         assertFalse(phone.sync(LaptopClient(laptop.copy(fingerprint = "0".repeat(64)))))
     }
 
