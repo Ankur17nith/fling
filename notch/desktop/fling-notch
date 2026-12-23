@@ -50,9 +50,9 @@ fling stats codeforces YOUR_HANDLE"""
 
 # name: (label, top, bottom, text, muted, soft, hover, line, spark, check)
 THEMES = {
-    "glass": ("Glass", "rgba(38,38,42,0.92)", "rgba(28,28,30,0.90)", "#ffffff", "rgba(255,255,255,0.72)",
+    "glass": ("Glass", "rgba(38,38,42,0.80)", "rgba(28,28,30,0.76)", "#ffffff", "rgba(255,255,255,0.80)",
               "rgba(255,255,255,0.13)", "rgba(255,255,255,0.24)", "rgba(255,255,255,0.4)", "#ff5a36", "#1c1c1e"),
-    "frost": ("Frost", "rgba(255,255,255,0.94)", "rgba(226,238,250,0.90)", "#0d1117", "rgba(13,17,23,0.74)",
+    "frost": ("Frost", "rgba(255,255,255,0.84)", "rgba(226,238,250,0.78)", "#0d1117", "rgba(13,17,23,0.74)",
               "rgba(13,17,23,0.06)", "rgba(13,17,23,0.12)", "rgba(13,17,23,0.28)", "#e0401c", "#ffffff"),
     "ink": ("Ink", "#000000", "#000000", "#f5f5f5", "#9a9a9a",
             "#1f1f1f", "#363636", "#5a5a5a", "#ff5a36", "#000000"),
@@ -61,6 +61,8 @@ THEMES = {
     "dusk": ("Dusk", "#24122f", "#431c4d", "#fbeffa", "#c9a9cf",
              "rgba(255,255,255,0.10)", "rgba(255,255,255,0.20)", "rgba(255,255,255,0.35)", "#ff7a59", "#24122f"),
 }
+# These keep their colour when the notch is closed; the others turn black.
+GLASS = ("glass", "frost")
 SWATCHES = {"glass": "#8b99aa", "frost": "#cfe6fa", "ink": "#000000", "paper": "#ffffff", "dusk": "#7b3fa0"}
 
 
@@ -72,7 +74,7 @@ window {{ background: transparent; }}
 * {{ color: {text}; font-size: 14px; text-shadow: none; -gtk-icon-shadow: none; }}
 button, entry {{ background: none; border: none; box-shadow: none; outline: none; min-height: 0; min-width: 0; }}
 .pill {{ padding: 0 16px; }}
-.pill * {{ color: #ffffff; }}
+.pill * {{ color: {text if theme in GLASS else "#ffffff"}; }}
 .pill .dot {{ color: #ff5a36; font-size: 9px; }}
 .title {{ font-weight: 700; font-size: 15.5px; }}
 .song {{ font-weight: 700; font-size: 19px; }}
@@ -382,9 +384,9 @@ class SoundBars(Gtk.DrawingArea):
 
 
 class Notch(Gtk.ApplicationWindow):
-    """A notch at the top edge, like the one of a phone. Closed, it is black and
-    shows the clock. It grows into a card for something new, or into a panel
-    that shows one page at a time."""
+    """A notch at the top edge, like the one of a phone. Closed, it is glass or
+    black, depending on the theme, and shows the clock. It grows into a card for
+    something new, or into a panel that shows one page at a time."""
 
     def __init__(self, app):
         super().__init__(application=app, title="Fling")
@@ -739,7 +741,7 @@ class Notch(Gtk.ApplicationWindow):
     def _draw(self, _widget, cr):
         width, height = self.get_allocated_width(), self.get_allocated_height()
         _, top, bottom, *_rest = THEMES[self.settings.theme]
-        if self.shape == "pill":
+        if self.shape == "pill" and self.settings.theme not in GLASS:
             top = bottom = "#000000"
         cr.set_operator(cairo.Operator.SOURCE)
         cr.set_source_rgba(0, 0, 0, 0)
