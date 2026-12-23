@@ -13,6 +13,7 @@ export default class FlingExtension extends Extension {
         this._notch = new Notch(this.dir.get_child('icons'), {
             onAdd: text => this._service.add(text),
             onDone: (id, done) => this._service.setDone(id, done),
+            onDelete: id => this._service.deleteTodo(id),
             onShowNotes: on => this._service.showNotifications(on),
             onClearNotes: keys => this._service.clearNotifications(keys),
             onControl: action => this._service.controlMusic(action),

@@ -442,6 +442,9 @@ export class Notch {
     /** @param {?object[]} todos the list, or null while Fling is not running */
     setTodos(todos) {
         this._todos = todos;
+        // The focused row is about to go, and the keyboard with it.
+        const focus = global.stage.key_focus;
+        const focused = !!focus && this._list.contains(focus);
         this._list.destroy_all_children();
         for (const todo of todos ?? [])
             this._list.add_child(this._row(todo));
@@ -453,6 +456,8 @@ export class Notch {
         this._open = open;
         this._updatePill();
         this._updatePage();
+        if (focused && this._shape === this._panel)
+            this._focusTarget().grab_key_focus();
     }
 
     /** @param {?object} song what plays now, or null */
@@ -493,7 +498,16 @@ export class Notch {
         box.add_child(text);
         row.set_child(box);
         row.connect('clicked', () => this._actions.onDone(todo.id, !todo.done));
-        return row;
+        const remove = new St.Button({
+            style_class: 'fling-control fling-clear fling-muted', can_focus: true, y_align: Clutter.ActorAlign.CENTER,
+            child: new St.Icon({icon_name: 'window-close-symbolic', icon_size: 12}),
+            accessible_name: `Delete ${todo.text}`,
+        });
+        remove.connect('clicked', () => this._actions.onDelete(todo.id));
+        const line = new St.BoxLayout({style_class: 'fling-todo', x_expand: true});
+        line.add_child(row);
+        line.add_child(remove);
+        return line;
     }
 
     async _submit() {

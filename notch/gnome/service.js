@@ -8,6 +8,7 @@ const Proxy = Gio.DBusProxy.makeProxyWrapper(`<node>
     <method name="GetTodos"><arg type="a(ssb)" direction="out"/></method>
     <method name="AddTodo"><arg type="s" direction="in"/></method>
     <method name="SetDone"><arg type="s" direction="in"/><arg type="b" direction="in"/></method>
+    <method name="DeleteTodo"><arg type="s" direction="in"/></method>
     <method name="GetStats"><arg type="a(ssass)" direction="out"/></method>
     <method name="RefreshStats"/>
     <signal name="TodosChanged"/>
@@ -208,6 +209,10 @@ export class Service {
 
     setDone(id, done) {
         this._send('SetDone', id, done);
+    }
+
+    deleteTodo(id) {
+        this._send('DeleteTodo', id);
     }
 
     /** Resolves to whether it worked. */

@@ -39,6 +39,7 @@
 .fling-entry:focus { box-shadow: none; }
 .fling-list { spacing: 2px; }
 .fling-row { padding: 8px 10px; border-radius: 12px; text-align: left; }
+.fling-todo { padding-right: 14px; spacing: 4px; }
 .fling-ring { width: 16px; height: 16px; border-radius: 10px; margin-right: 12px; }
 
 .fling-song { spacing: 16px; }
