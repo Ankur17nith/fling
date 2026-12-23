@@ -16,7 +16,11 @@ const OPEN_WIDTH = 400;
 const PADDING = 18;
 const LIST_HEIGHT = 300;
 const SHOULDER = 12;
-// How far the closed notch hangs below the top bar.
+const CLOSED_SHOULDER = 8;
+// The closed notch ends this far above the lower edge of the top bar, so it
+// never covers a window. The styles keep its text level with the bar's.
+const GAP = 4;
+// On a solid bar of its own colour, it hangs this far below instead.
 const DROP = 6;
 const MORPH_MS = 320;
 // Clicks this close to the closed notch still count, in pixels.
@@ -187,7 +191,10 @@ export class Notch {
             left = Math.min(left, clockX);
             right = Math.max(right, clockX + clock.width);
         }
-        this._target.set({x: Math.floor(left), y, width: Math.ceil(right - left), height});
+        this._target.set({
+            x: Math.floor(left), y, width: Math.ceil(right - left),
+            height: Math.max(height, Main.layoutManager.panelBox.height),
+        });
     }
 
     /** Against a solid bar, the closed notch curves out of the bar instead. */
@@ -199,7 +206,7 @@ export class Notch {
         const {x, y, width} = this._shell;
         const [left, right] = this._shoulders;
         const solid = this._growsFromBar;
-        const size = (solid ? DROP : SHOULDER) * this._scale;
+        const size = (solid ? DROP : this._shape === this._pill ? CLOSED_SHOULDER : SHOULDER) * this._scale;
         const top = y + (solid ? Main.layoutManager.panelBox.height : 0);
         left.set({x: x - size, y: top, width: size, height: size});
         right.set({x: x + width, y: top, width: size, height: size});
@@ -769,11 +776,11 @@ export class Notch {
             : shape.get_preferred_width(-1)[1];
         const height = wide
             ? shape.get_preferred_height(width)[1]
-            : Main.layoutManager.panelBox.height + DROP * this._scale;
+            : Main.layoutManager.panelBox.height + (this._growsFromBar ? DROP : -GAP) * this._scale;
         const {glass} = THEMES[this._theme];
         if (glass) {
             this._backdrop ??= new Backdrop(this._shell);
-            this._backdrop.setLook(glass, wide ? 28 : 16, SHOULDER);
+            this._backdrop.setLook(glass, wide ? 28 : 14, wide ? SHOULDER : CLOSED_SHOULDER);
         }
         this._shell[this._growsFromBar ? 'add_style_class_name' : 'remove_style_class_name']('fling-on-bar');
         for (const widget of [this._shell, ...this._shoulders])

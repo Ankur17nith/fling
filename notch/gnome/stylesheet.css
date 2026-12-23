@@ -1,10 +1,11 @@
 /* Shapes are shared; each theme below only sets colours. */
 .fling-notch { color: #ffffff; }
-.fling-skin { background-color: #000000; border-radius: 0 0 16px 16px; transition-duration: 200ms; }
+.fling-skin { background-color: #000000; border-radius: 0 0 14px 14px; transition-duration: 200ms; }
 .fling-open .fling-skin { border-radius: 0 0 28px 28px; }
 .fling-shoulder { color: #000000; }
 
-.fling-pill { padding: 0 16px; border-radius: 0 0 16px 16px; }
+.fling-pill { padding: 4px 12px 0; border-radius: 0 0 14px 14px; }
+.fling-on-bar .fling-pill { padding: 0 12px 6px; }
 .fling-on-bar .fling-skin, .fling-on-bar .fling-pill { border-radius: 0 0 6px 6px; }
 .fling-pill:hover { background-color: #1e1e1e; }
 .fling-pill:focus { background-color: #2a2a2a; }
