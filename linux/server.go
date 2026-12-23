@@ -26,6 +26,8 @@ type server struct {
 	received func(path string)
 	todos    *todoStore
 	inbox    *inbox
+	outbox   *outbox
+	texted   func(text string) bool // whether the user can see it
 }
 
 func (s *server) handler() http.Handler {
@@ -36,6 +38,10 @@ func (s *server) handler() http.Handler {
 	mux.HandleFunc("POST /v1/files", s.auth(s.upload))
 	mux.HandleFunc("POST /v1/todos", s.auth(s.syncTodos))
 	mux.HandleFunc("POST /v1/notifications", s.auth(s.syncNotifications))
+	mux.HandleFunc("POST /v1/text", s.auth(s.receiveText))
+	mux.HandleFunc("GET /v1/outbox", s.auth(s.listOutbox))
+	mux.HandleFunc("GET /v1/outbox/{id}", s.auth(s.sendFile))
+	mux.HandleFunc("POST /v1/outbox/{id}", s.auth(s.finishFile))
 	return mux
 }
 
@@ -72,6 +78,32 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusCreated, map[string]string{"name": filepath.Base(path)})
 }
 
+// receiveText shows a text from the phone in the notch. Without a notch it
+// becomes a file, so it is not lost.
+func (s *server) receiveText(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Text string `json:"text"`
+	}
+	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&in)
+	if err == nil {
+		err = checkText(in.Text)
+	}
+	if err != nil {
+		reply(w, http.StatusBadRequest, map[string]string{"error": "not a text"})
+		return
+	}
+	if !s.texted(in.Text) {
+		path, err := s.store("Text from phone.txt", strings.NewReader(in.Text))
+		if err != nil {
+			log.Printf("receive failed: %v", err)
+			reply(w, http.StatusInternalServerError, map[string]string{"error": "could not save the text"})
+			return
+		}
+		s.received(path)
+	}
+	reply(w, http.StatusOK, struct{}{})
+}
+
 type todoList struct {
 	Todos []Todo `json:"todos"`
 }
@@ -106,6 +138,77 @@ func (s *server) syncNotifications(w http.ResponseWriter, r *http.Request) {
 		log.Printf("could not save the notification setting: %v", err)
 	}
 	reply(w, http.StatusOK, struct{}{})
+}
+
+// How long a phone may wait for files in one request.
+const outboxWait = 60 * time.Second
+
+// listOutbox tells the phone what to fetch. With wait=1 it answers as soon as
+// there is something.
+func (s *server) listOutbox(w http.ResponseWriter, r *http.Request) {
+	phone := r.FormValue("phone")
+	if !phoneID.MatchString(phone) {
+		reply(w, http.StatusBadRequest, map[string]string{"error": "no phone given"})
+		return
+	}
+	limit := time.Duration(0)
+	if r.FormValue("wait") == "1" {
+		limit = outboxWait
+	}
+	files := s.outbox.wait(phone, r.Context().Done(), limit)
+	reply(w, http.StatusOK, map[string][]outgoing{"files": files})
+}
+
+func (s *server) sendFile(w http.ResponseWriter, r *http.Request) {
+	id, phone := r.PathValue("id"), r.FormValue("phone")
+	if !phoneID.MatchString(phone) {
+		reply(w, http.StatusBadRequest, map[string]string{"error": "no phone given"})
+		return
+	}
+	path, ok := s.outbox.take(id, phone)
+	if !ok {
+		reply(w, http.StatusNotFound, map[string]string{"error": "no longer waiting"})
+		return
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		// Moved or deleted since it was chosen.
+		log.Printf("send failed: %v", err)
+		s.outbox.finish(id, false)
+		reply(w, http.StatusNotFound, map[string]string{"error": "no longer there"})
+		return
+	}
+	defer f.Close()
+	// The phone confirms a file once it is saved; until then it can ask again.
+	defer s.outbox.release(id)
+	w.Header().Set("Content-Type", "application/octet-stream")
+	rc := http.NewResponseController(w)
+	defer rc.SetWriteDeadline(time.Time{})
+	http.ServeContent(idleWriter{w, rc}, r, "", time.Time{}, f)
+}
+
+// finishFile hears from the phone whether it could save a file.
+func (s *server) finishFile(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Saved bool `json:"saved"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&in); err != nil {
+		reply(w, http.StatusBadRequest, map[string]string{"error": "not a result"})
+		return
+	}
+	s.outbox.finish(r.PathValue("id"), in.Saved)
+	reply(w, http.StatusOK, struct{}{})
+}
+
+// idleWriter drops a transfer that stalls, like idleReader.
+type idleWriter struct {
+	http.ResponseWriter
+	rc *http.ResponseController
+}
+
+func (w idleWriter) Write(p []byte) (int, error) {
+	w.rc.SetWriteDeadline(time.Now().Add(60 * time.Second))
+	return w.ResponseWriter.Write(p)
 }
 
 // idleReader drops a transfer that stalls, without limiting how long a big
