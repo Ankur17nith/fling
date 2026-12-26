@@ -35,9 +35,6 @@ class ShareActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.unreadable, Toast.LENGTH_LONG).show()
             return
         }
-        val message = if (text != null) getString(R.string.sending_text)
-        else resources.getQuantityString(R.plurals.queued, uris.size, uris.size)
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-        SendService.start(this, uris, text)
+        fling(uris, text)
     }
 }

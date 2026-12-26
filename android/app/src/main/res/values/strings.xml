@@ -1,9 +1,25 @@
 <resources>
     <string name="app_name">Fling</string>
     <string name="share_label">Send to laptop</string>
-    <string name="hint">Tap to choose, then press Send.</string>
+    <string name="question">What are we\nflinging?</string>
+    <string name="status_none">No laptop yet. Tap to pair.</string>
+    <string name="status_here">%s is right here</string>
+    <string name="status_looking">Looking for %s</string>
+    <string name="status_off">Going to %s</string>
+    <string name="status_file">Catching %1$s</string>
+    <string name="photos">Photos</string>
+    <string name="photos_about">and videos</string>
+    <string name="files_about">anything at all</string>
+    <string name="text_about">links, codes, notes</string>
+    <string name="todo_none">all done</string>
+    <string name="settings">Settings</string>
+    <string name="no_files">Nothing picked yet.</string>
+    <string name="add_files">Add files</string>
+    <string name="remove_file">Remove %s</string>
+    <string name="send_count">Send %d</string>
+    <string name="pair_about">Tap to pair a laptop.</string>
+    <string name="paired_about">Paired. Tap to pair another laptop.</string>
     <string name="pair">Pair laptop</string>
-    <string name="pair_short">Pair</string>
     <string name="pair_intro">Run “fling pair” on your laptop, then scan the code it shows.</string>
     <string name="scan">Scan code</string>
     <string name="paste">Paste link</string>
@@ -27,7 +43,6 @@
     <string name="back">Back</string>
     <string name="notifications">Show notifications on laptop</string>
     <string name="text">Text</string>
-    <string name="text_title">Send text</string>
     <string name="text_hint">Type or paste something</string>
     <string name="paste_text">Paste</string>
     <string name="sending_text">Sending text</string>
@@ -39,21 +54,32 @@
     <string name="close">Close</string>
     <string name="cannot_open">No app can open this link.</string>
     <string name="receive">Receive from laptop</string>
-    <string name="channel_ready">Waiting for files from your laptop</string>
+    <string name="receive_open">Files and text arrive when you open Fling, or within about 15 minutes.</string>
+    <string name="receive_anytime">Files and text arrive at any time.</string>
+    <string name="receive_off">Nothing comes from your laptop.</string>
+    <string name="anytime">Receive at any time</string>
+    <string name="anytime_about">Without opening Fling, and without a lasting notification. Needs notification access.</string>
+    <string name="anytime_ask">Android keeps an app running in the background when it may read notifications. Fling uses this to wait for files. Your notifications stay on this phone unless you also turn on “Show notifications on laptop”.</string>
+    <string name="notifications_about">See them in the notch.</string>
+    <string name="hidden">Hidden albums</string>
+    <string name="hidden_about">Choose albums that Fling never shows.</string>
+    <string name="hide_albums">Hide albums…</string>
+    <string name="no_albums">No albums to hide.</string>
+    <string name="done">Done</string>
+    <string name="channel_receiving">Files on their way from your laptop</string>
     <string name="channel_arrived">Files from your laptop</string>
-    <string name="ready">Ready to receive from %s</string>
     <string name="receiving">Receiving from %s</string>
     <string name="from_laptop">From %s</string>
     <string name="not_received">Not received</string>
     <string name="access_title">Allow notification access</string>
     <string name="access_ask">In the next screen, allow Fling to read notifications. It sends them only to your paired laptop.</string>
-    <string name="access_blocked">If Android says the setting is restricted, open App info, tap ⋮ at the top, and choose “Allow restricted settings”. Then switch this on again.</string>
+    <string name="access_blocked">If Android says the setting is restricted, open App info, tap ⋮ at the top, and choose “Allow restricted settings”. Then come back and try again.</string>
     <string name="open_settings">Open settings</string>
     <string name="app_info">App info</string>
     <string name="files">Files</string>
-    <string name="gallery">Gallery</string>
     <string name="google_photos" translatable="false">Google Photos</string>
     <string name="everything">All photos and videos</string>
+    <string name="everything_short">Everything</string>
     <string name="videos">Videos</string>
     <string name="shelf_count">%1$s (%2$d)</string>
     <string name="limited">Only some photos are allowed. Tap to allow all.</string>
@@ -73,7 +99,7 @@
     <string name="not_saved">Your laptop could not save the file. Check its free space.</string>
     <string name="interrupted">The connection dropped. Please send it again.</string>
     <string name="unreadable">The file could not be read.</string>
-    <plurals name="selected"><item quantity="one">%d selected</item><item quantity="other">%d selected</item></plurals>
+    <plurals name="todo_left"><item quantity="one">%d left</item><item quantity="other">%d left</item></plurals>
     <plurals name="queued"><item quantity="one">Sending %d file</item><item quantity="other">Sending %d files</item></plurals>
     <plurals name="sent"><item quantity="one">Sent %1$d file to %2$s</item><item quantity="other">Sent %1$d files to %2$s</item></plurals>
     <plurals name="some_failed"><item quantity="one">%d file was not sent</item><item quantity="other">%d files were not sent</item></plurals>

@@ -24,6 +24,46 @@
         <item name="iconTint">@color/text</item>
         <item name="iconSize">18dp</item>
     </style>
+    <!-- The button that does what the page is for, and the one next to it. -->
+    <style name="Widget.Fling.Main" parent="Widget.Material3.Button">
+        <item name="android:minHeight">56dp</item>
+        <item name="android:paddingLeft">28dp</item>
+        <item name="android:paddingRight">28dp</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+    <style name="Widget.Fling.Second" parent="Widget.Material3.Button.TonalButton">
+        <item name="android:minHeight">56dp</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">16sp</item>
+        <item name="backgroundTint">@color/tile</item>
+    </style>
+    <!-- A line of the settings. All of it can be tapped. -->
+    <style name="Widget.Fling.Setting" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">72dp</item>
+        <item name="android:paddingStart">24dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:paddingTop">14dp</item>
+        <item name="android:paddingBottom">14dp</item>
+    </style>
+    <style name="Text.Fling.Page" parent="TextAppearance.AppCompat">
+        <item name="android:fontFamily">@font/bricolage_bold</item>
+        <item name="fontFamily">@font/bricolage_bold</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">28sp</item>
+        <item name="android:letterSpacing">-0.02</item>
+    </style>
+    <style name="Text.Fling.Tile" parent="Text.Fling.Page">
+        <item name="android:textSize">22sp</item>
+    </style>
+    <style name="Text.Fling.Headline" parent="Text.Fling.Page">
+        <item name="android:textSize">46sp</item>
+        <item name="android:lineSpacingMultiplier">0.88</item>
+        <item name="android:letterSpacing">-0.03</item>
+    </style>
     <!-- Only shows a dialog, over whatever is open. -->
     <style name="Theme.Fling.Dialog">
         <item name="android:windowBackground">@android:color/transparent</item>
