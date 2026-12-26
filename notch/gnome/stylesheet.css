@@ -60,6 +60,9 @@
 
 .fling-stats { spacing: 8px; }
 .fling-card { padding: 12px 16px; border-radius: 16px; text-align: left; }
+.fling-card-box { spacing: 10px; }
+.fling-number { font-weight: 700; font-size: 12pt; }
+.fling-big-number { font-weight: 700; font-size: 18pt; }
 
 .fling-theme-box { spacing: 2px; }
 .fling-swatch { width: 28px; height: 28px; border-radius: 99px; border: 2px solid rgba(128, 128, 128, 0.5); }

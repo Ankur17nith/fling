@@ -4,7 +4,6 @@ import GLib from 'gi://GLib';
 import GnomeDesktop from 'gi://GnomeDesktop';
 import St from 'gi://St';
 
-import {GrabHelper} from 'resource:///org/gnome/shell/ui/grabHelper.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {Backdrop} from './backdrop.js';
@@ -29,6 +28,8 @@ const REACH = 16;
 const DOUBLE_MS = 500;
 const DOUBLE_REACH = 8;
 const CARD_MS = 6000;
+// How often the open notch looks for a click elsewhere.
+const WATCH_MS = 30;
 // How far the knob of the switch moves from the middle.
 const KNOB_TRAVEL = 9;
 const THEMES = {
@@ -38,7 +39,9 @@ const THEMES = {
     paper: {name: 'Paper'},
     dusk: {name: 'Dusk'},
 };
-const TABS = {todo: 'To-do', music: 'Music', phone: 'Phone', code: 'Code', settings: 'Settings'};
+const TABS = {todo: 'To-do', music: 'Music', phone: 'Phone', stats: 'Stats', settings: 'Settings'};
+// A number and what it counts, like "60 easy".
+const NUMBER = /^(\d+) (.+)$/;
 const PICTURE = /\.(jpe?g|png|webp|gif)$/i;
 
 /** Whether the main button, or a finger, just went down. */
@@ -90,15 +93,16 @@ export class Notch {
         this._dateMenu = Main.panel.statusArea.dateMenu;
         this._dateMenu.opacity = 0;
 
-        // Lies under the open panel. Without it the top bar keeps clicks on its
-        // empty parts to itself since GNOME 50, and they would not close the panel.
-        this._sheet = new St.Widget({reactive: true, visible: false});
-        Main.layoutManager.addTopChrome(this._sheet);
         Main.layoutManager.addTopChrome(this._shell);
         this._shoulders = [this._buildShoulder(false), this._buildShoulder(true)];
         this._buildTarget();
-        this._grab = new GrabHelper(this._shell);
         global.focus_manager.add_group(this._shell);
+        this._shell.connect('key-press-event', (_, event) => {
+            if (event.get_key_symbol() !== Clutter.KEY_Escape || this._shape !== this._panel)
+                return Clutter.EVENT_PROPAGATE;
+            this.close();
+            return Clutter.EVENT_STOP;
+        });
         this._monitorsId = Main.layoutManager.connect('monitors-changed', () => this._morph(this._shape, false));
         this._panelId = Main.layoutManager.panelBox.connect('notify::height', () => this._morph(this._shape, false));
         // The bar may turn solid or see-through, for example with other extensions.
@@ -310,7 +314,7 @@ export class Notch {
             todo: this._buildTodoPage(),
             music: this._music.actor,
             phone: this._buildPhonePage(),
-            code: this._buildCodePage(),
+            stats: this._buildStatsPage(),
             settings: this._buildSettingsPage(),
         };
         this._offline = message('Fling is not running. Start it with: fling install');
@@ -339,7 +343,7 @@ export class Notch {
         this._share = new SharePage({
             text: text => this._actions.onText(text),
             files: () => {
-                // The file window needs the keyboard, which the open notch holds.
+                // Leave the screen to the file window.
                 this.close();
                 this._actions.onFiles();
             },
@@ -369,10 +373,9 @@ export class Notch {
         return page;
     }
 
-    _buildCodePage() {
+    _buildStatsPage() {
         const page = column({style_class: 'fling-page'});
-        this._stats = new St.BoxLayout({style_class: 'fling-stats', x_expand: true});
-        this._stats.layout_manager.homogeneous = true;
+        this._stats = column({style_class: 'fling-stats', x_expand: true});
         this._noStats = message('See your LeetCode and Codeforces stats here. In a terminal, run:\n' +
             'fling stats leetcode YOUR_USERNAME\nfling stats codeforces YOUR_HANDLE');
         page.add_child(this._stats);
@@ -415,7 +418,8 @@ export class Notch {
         for (const [other, {button}] of Object.entries(this._tabs))
             button[other === id ? 'add_style_pseudo_class' : 'remove_style_pseudo_class']('selected');
         this._updatePage();
-        if (this._shape === this._panel)
+        // Someone may be typing in another window, so leave the keyboard there.
+        if (this._shape === this._panel && this._hasKeyboard)
             (byKey ? this._tabs[id].button : this._focusTarget()).grab_key_focus();
     }
 
@@ -630,22 +634,46 @@ export class Notch {
         this._refit();
     }
 
+    /** The site and its main number, with the smaller numbers in a row below. */
     _statsCard({site, headline, lines, url}) {
         const button = new St.Button({
             style_class: 'fling-card', can_focus: true, x_expand: true, x_align: Clutter.ActorAlign.FILL,
             accessible_name: [site, headline, ...lines].join(', '),
         });
-        const box = column({x_expand: true});
-        box.add_child(label(site, 'fling-muted fling-small'));
-        box.add_child(label(headline, 'fling-title'));
-        for (const line of lines)
-            box.add_child(label(line, 'fling-muted fling-small'));
+        const box = column({style_class: 'fling-card-box', x_expand: true});
+        const top = new St.BoxLayout({x_expand: true});
+        const name = column({x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        name.add_child(label(site, 'fling-title'));
+        const numbers = new St.BoxLayout({x_expand: true});
+        numbers.layout_manager.homogeneous = true;
+        for (const line of lines) {
+            const [, value, meaning] = NUMBER.exec(line) ?? [];
+            if (value)
+                numbers.add_child(this._number(value, meaning, 'fling-number'));
+            else
+                name.add_child(wrappingLabel(line, 'fling-muted fling-small'));
+        }
+        const [, value, meaning] = NUMBER.exec(headline) ?? [];
+        top.add_child(name);
+        top.add_child(value ? this._number(value, meaning, 'fling-big-number', Clutter.ActorAlign.END) : label(headline, 'fling-strong'));
+        box.add_child(top);
+        if (numbers.get_n_children())
+            box.add_child(numbers);
+        else
+            numbers.destroy();
         button.set_child(box);
         button.connect('clicked', () => {
             this.close();
             this._launch(url, `Fling could not open ${site}`);
         });
         return button;
+    }
+
+    _number(value, meaning, style_class, x_align = Clutter.ActorAlign.START) {
+        const box = column({x_expand: x_align === Clutter.ActorAlign.START});
+        box.add_child(label(value, style_class, {x_align}));
+        box.add_child(label(meaning, 'fling-muted fling-small', {x_align}));
+        return box;
     }
 
     /** @param {string[]} paths files that just arrived from the phone */
@@ -701,7 +729,10 @@ export class Notch {
     }
 
     _pointerInside() {
-        const [x, y] = global.get_pointer();
+        return this._isInside(...global.get_pointer());
+    }
+
+    _isInside(x, y) {
         const [left, top] = this._shell.get_transformed_position();
         return x >= left && x < left + this._shell.width && y >= top && y < top + this._shell.height;
     }
@@ -711,32 +742,82 @@ export class Notch {
         if (this._shape === this._panel)
             this.close();
         else
-            this.open('todo');
+            this.open('todo', true);
     }
 
-    /** @param {string} tab the page to show; the last one by default */
-    open(tab = this._tab) {
+    /**
+     * The rest of the screen stays usable: other windows keep the keyboard, and
+     * screenshots work, which they would not during a modal grab.
+     * @param {string} tab the page to show; the last one by default
+     * @param {boolean} byKey whether to start typing in the notch at once
+     */
+    open(tab = this._tab, byKey = false) {
         if (this._shape === this._panel)
             return;
         this._clearTimer();
         this._share.setMessage('');
         this._selectTab(tab);
         this._morph(this._panel, true);
-        const grabbed = this._grab.grab({
-            actor: this._shell,
-            focus: this._focusTarget(),
-            onUngrab: () => this._morph(this._pill, true),
-        });
-        if (!grabbed) {
-            this._morph(this._pill, true);
-            return;
-        }
+        if (byKey)
+            this._focusTarget().grab_key_focus();
+        this._watchClicks();
         this._updatePage();
         this._actions.onOpen();
     }
 
     close() {
-        this._grab.ungrab({actor: this._shell});
+        if (this._shape !== this._panel)
+            return;
+        this._stopWatching();
+        const hadKeyboard = this._hasKeyboard;
+        this._morph(this._pill, true);
+        // Gives the keyboard back to the window that had it.
+        if (hadKeyboard)
+            global.stage.set_key_focus(null);
+    }
+
+    get _hasKeyboard() {
+        const focus = global.stage.key_focus;
+        return !!focus && this._shell.contains(focus);
+    }
+
+    /**
+     * Closes the panel on a click anywhere else, which still reaches what was
+     * clicked. Clicks on windows never pass through GNOME Shell's own events,
+     * so this looks at the button itself.
+     */
+    _watchClicks() {
+        const isDown = () => (global.get_pointer()[2] & Clutter.ModifierType.BUTTON1_MASK) !== 0;
+        let wasDown = isDown();
+        this._watchId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, WATCH_MS, () => {
+            const down = isDown();
+            const pressed = down && !wasDown;
+            wasDown = down;
+            if (!pressed || this._pointerInside() || this._isForTool())
+                return GLib.SOURCE_CONTINUE;
+            this._watchId = 0;
+            this.close();
+            return GLib.SOURCE_REMOVE;
+        });
+        this._pressId = global.stage.connect('captured-event', (_, event) => {
+            if (event.type() === Clutter.EventType.TOUCH_BEGIN && !this._isInside(...event.get_coords()) && !this._isForTool())
+                this.close();
+            return Clutter.EVENT_PROPAGATE;
+        });
+    }
+
+    _stopWatching() {
+        if (this._watchId)
+            GLib.source_remove(this._watchId);
+        if (this._pressId)
+            global.stage.disconnect(this._pressId);
+        this._watchId = this._pressId = 0;
+    }
+
+    /** Whether clicks belong to the screenshot tool or the on-screen keyboard. */
+    _isForTool() {
+        return Main.screenshotUI?.visible || Main.layoutManager.keyboardBox.contains(
+            global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, ...global.get_pointer().slice(0, 2)));
     }
 
     get _scale() {
@@ -748,7 +829,6 @@ export class Notch {
         const monitor = Main.layoutManager.primaryMonitor;
         this._shell.visible = !!monitor && (this._shape === this._panel || !monitor.inFullscreen);
         this._target.visible = this._shell.visible && this._shape === this._pill;
-        this._sheet.visible = this._shape === this._panel;
     }
 
     /** Shows one shape, and grows or shrinks the notch to fit it. */
@@ -768,8 +848,6 @@ export class Notch {
         const monitor = Main.layoutManager.primaryMonitor;
         if (!monitor)
             return;
-        this._sheet.set_position(monitor.x, monitor.y);
-        this._sheet.set_size(monitor.width, monitor.height);
         const wide = shape !== this._pill;
         const width = wide
             ? Math.min(OPEN_WIDTH * this._scale, monitor.width)
@@ -832,8 +910,9 @@ export class Notch {
         this._share.destroy();
         this._bars.setPlaying(false);
         this._music.setShown(false);
-        if (this._grab.grabbed)
-            this._grab.ungrab({actor: this._shell});
+        this._stopWatching();
+        if (this._hasKeyboard)
+            global.stage.set_key_focus(null);
         this._clock.disconnect(this._clockId);
         Main.layoutManager.disconnect(this._monitorsId);
         Main.layoutManager.panelBox.disconnect(this._panelId);
@@ -847,7 +926,6 @@ export class Notch {
         this._backdrop = null;
         this._dateMenu.container.disconnect(this._clockPlaceId);
         this._target.destroy();
-        this._sheet.destroy();
         this._shoulders.forEach(shoulder => shoulder.destroy());
         this._shell.destroy();
         this._shell = null;
