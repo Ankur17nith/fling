@@ -43,10 +43,14 @@ MORPH_MS = 260
 DOUBLE_SECONDS = 0.5
 DOUBLE_REACH = 24
 CARD_MS = 6000
+# How often the open panel looks for a click elsewhere, on X11.
+WATCH_MS = 30
+# A number and what it counts, like "60 easy".
+NUMBER = re.compile(r"(\d+) (.+)")
 LINK = re.compile(r"https?://[^\s/]\S*", re.IGNORECASE)
 PICTURES = (".jpg", ".jpeg", ".png", ".webp", ".gif")
 
-TABS = {"todo": "To-do", "music": "Music", "phone": "Phone", "code": "Code", "settings": "Settings"}
+TABS = {"todo": "To-do", "music": "Music", "phone": "Phone", "stats": "Stats", "settings": "Settings"}
 BAR_HEIGHTS = ((5, 12, 8), (11, 6, 13), (7, 13, 5), (13, 9, 11))
 BAR_MS = 220
 NO_STATS = """See your LeetCode and Codeforces stats here. In a terminal, run:
@@ -103,6 +107,8 @@ button, entry {{ background: none; border: none; box-shadow: none; outline: none
 .card {{ padding: 10px 14px; border-radius: 14px; background: {soft}; }}
 .card:hover, .card:focus {{ background: {hover}; }}
 .small {{ font-size: 12.5px; }}
+.number {{ font-weight: 700; font-size: 16px; }}
+.big-number {{ font-weight: 700; font-size: 24px; }}
 .clear {{ padding: 5px; }}
 switch {{ min-width: 38px; min-height: 20px; border-radius: 99px; border: 2px solid transparent; box-shadow: none;
   background: {hover}; font-size: 0; }}
@@ -449,7 +455,8 @@ class Notch(Gtk.ApplicationWindow):
         self.shape = "pill"
         self.size = None
         self.opened_at = -math.inf, 0, 0
-        self.morph_id = self.card_id = self.blur_id = self.progress_id = 0
+        self.morph_id = self.card_id = self.watch_id = self.progress_id = 0
+        self.has_keyboard = False
         self.wayland = "Wayland" in type(Gdk.Display.get_default()).__name__
 
         self.set_decorated(False)
@@ -482,8 +489,8 @@ class Notch(Gtk.ApplicationWindow):
         # Buttons take their presses before the window sees them. The whole
         # closed notch, also around the button, opens as soon as one goes down.
         self.shapes["pill"].connect("button-press-event", self._open_on_press)
-        self.connect("focus-in-event", self._focus_in)
-        self.connect("focus-out-event", self._focus_out)
+        for entry in (self.entry, self.send_entry):
+            entry.connect("button-press-event", self._take_keyboard)
         self.set_theme(self.settings.theme, save=False)
         self._tick()
 
@@ -582,7 +589,7 @@ class Notch(Gtk.ApplicationWindow):
             tabs.add(button)
         self.pages = Gtk.Stack(vhomogeneous=False)
         for tab, page in (("todo", self._build_todo_page()), ("music", self._build_music_page()),
-                          ("phone", self._build_phone_page()), ("code", self._build_code_page()),
+                          ("phone", self._build_phone_page()), ("stats", self._build_stats_page()),
                           ("settings", self._build_settings_page()),
                           ("offline", make_label("Fling is not running. Start it with: fling install",
                                                  "muted", wrap=True))):
@@ -684,8 +691,8 @@ class Notch(Gtk.ApplicationWindow):
         return make_column(send, self.status_row, self.received, self.phone_header, self.phone_message,
                            self.note_scroll, spacing=10)
 
-    def _build_code_page(self):
-        self.stats = Gtk.Box(spacing=8, homogeneous=True)
+    def _build_stats_page(self):
+        self.stats = make_column(spacing=8)
         self.no_stats = make_label(NO_STATS, "muted", wrap=True)
         return make_column(self.stats, self.no_stats)
 
@@ -724,11 +731,28 @@ class Notch(Gtk.ApplicationWindow):
         return line
 
     def _build_card(self, site, headline, lines, url):
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        box.add(make_label(site, "muted", "small"))
-        box.add(make_label(headline, "strong"))
+        """The site and its main number, with the smaller numbers in a row below."""
+        def number(match, style, xalign=0):
+            labels = make_label(match[1], style), make_label(match[2], "muted", "small")
+            for label in labels:
+                label.set_xalign(xalign)
+            return make_column(*labels)
+
+        name = make_column(make_label(site, "title"))
+        name.set_valign(Gtk.Align.CENTER)
+        numbers = Gtk.Box(homogeneous=True)
         for line in lines:
-            box.add(make_label(line, "muted", "small"))
+            if match := NUMBER.fullmatch(line):
+                numbers.pack_start(number(match, "number"), True, True, 0)
+            else:
+                name.add(make_label(line, "muted", "small"))
+        top = Gtk.Box()
+        top.pack_start(name, True, True, 0)
+        match = NUMBER.fullmatch(headline)
+        top.add(number(match, "big-number", xalign=1) if match else make_label(headline, "strong"))
+        box = make_column(top, spacing=10)
+        if numbers.get_children():
+            box.add(numbers)
 
         def visit():
             self.close_panel()
@@ -771,24 +795,63 @@ class Notch(Gtk.ApplicationWindow):
                      GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT):
             GtkLayerShell.set_anchor(sheet, edge, True)
         GtkLayerShell.set_exclusive_zone(sheet, -1)
-        sheet.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
-        sheet.connect("button-press-event", lambda *_: self.close_panel())
+        sheet.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK)
+        # GTK would swallow the next click if the sheet went away between the
+        # press and the release.
+        sheet.connect("button-release-event", lambda *_: self.close_panel())
         return sheet
 
-    def _keyboard(self, wanted):
-        """Only the open panel may take the keyboard from other windows."""
+    def _take_keyboard(self, *_args):
+        """Lets the panel take the keys from the window below, for its text boxes."""
+        if self.has_keyboard:
+            return
+        self.has_keyboard = True
         if self.wayland:
-            mode = GtkLayerShell.KeyboardMode
-            GtkLayerShell.set_keyboard_mode(self, mode.EXCLUSIVE if wanted else mode.NONE)
-            self.backstop.set_visible(wanted)
-        elif wanted:
-            self.present_with_time(Gtk.get_current_event_time())
-            window = self.get_window()
+            GtkLayerShell.set_keyboard_mode(self, GtkLayerShell.KeyboardMode.EXCLUSIVE)
+        else:
             # Docks do not get focus from most window managers, so grab it.
             Gdk.Display.get_default().get_default_seat().grab(
-                window, Gdk.SeatCapabilities.ALL, True, None, None, None)
+                self.get_window(), Gdk.SeatCapabilities.KEYBOARD, True, None, None, None)
+
+    def _give_keyboard_back(self):
+        if not self.has_keyboard:
+            return
+        self.has_keyboard = False
+        if self.wayland:
+            GtkLayerShell.set_keyboard_mode(self, GtkLayerShell.KeyboardMode.NONE)
         else:
             Gdk.Display.get_default().get_default_seat().ungrab()
+
+    def _watch_clicks(self):
+        """Closes the panel on a click elsewhere."""
+        if self.wayland:
+            self.backstop.show()
+            return
+        # Without a grab, so that the click reaches its window, and tools for
+        # screenshots work. X11 tells the state of the button to everyone.
+        pointer = Gdk.Display.get_default().get_default_seat().get_pointer()
+        was_down = True
+
+        def look():
+            nonlocal was_down
+            _, x, y, state = self.get_window().get_device_position(pointer)
+            down = bool(state & Gdk.ModifierType.BUTTON1_MASK)
+            pressed, was_down = down and not was_down, down
+            inside = 0 <= x < self.size[0] + 2 * self.shoulder and 0 <= y < self.size[1]
+            if not pressed or inside:
+                return GLib.SOURCE_CONTINUE
+            self.watch_id = 0
+            self.close_panel()
+            return GLib.SOURCE_REMOVE
+
+        self.watch_id = GLib.timeout_add(WATCH_MS, look)
+
+    def _stop_watching(self):
+        if self.wayland:
+            self.backstop.hide()
+        elif self.watch_id:
+            GLib.source_remove(self.watch_id)
+            self.watch_id = 0
 
     def _monitor(self):
         display = Gdk.Display.get_default()
@@ -908,7 +971,8 @@ class Notch(Gtk.ApplicationWindow):
         offline = self.todos is None and tab != "settings"
         self.pages.set_visible_child_name("offline" if offline else tab)
         if self.shape == "panel":
-            if tab == "todo" and not offline:
+            # Someone may be typing in another window, so leave the keyboard there.
+            if tab == "todo" and not offline and self.has_keyboard:
                 self.entry.grab_focus()
             self._update_progress()
             self._morph()
@@ -1078,7 +1142,7 @@ class Notch(Gtk.ApplicationWindow):
             self.service.send_text(text, lambda: self.send_entry.set_text(""))
 
     def _choose_files(self):
-        # The file window needs the keyboard, which the open notch holds.
+        # Leave the screen to the file window.
         self.close_panel()
         self.service.choose_files()
 
@@ -1168,14 +1232,16 @@ class Notch(Gtk.ApplicationWindow):
         except GLib.Error as e:
             print(f"fling-notch: could not open {uri}: {e.message}", file=sys.stderr)
 
-    def open_panel(self, tab=None):
-        """Shows one page; the last one by default."""
+    def open_panel(self, tab=None, by_key=False):
+        """Shows one page; the last one by default. Only a shortcut starts typing at once."""
         if self.shape == "panel":
             return
         self._stop_card_timer()
         self.shape = "panel"
         self._update_pill()
-        self._keyboard(True)
+        self._watch_clicks()
+        if by_key:
+            self._take_keyboard()
         self.message = ""
         self._update_share()
         self.select_tab(tab or self.tab)
@@ -1189,33 +1255,15 @@ class Notch(Gtk.ApplicationWindow):
         self.shape = "pill"
         self._update_pill()
         self.set_focus(None)
-        self._keyboard(False)
+        self._stop_watching()
+        self._give_keyboard_back()
         self._morph()
-
-    def _focus_in(self, *_args):
-        if self.blur_id:
-            GLib.source_remove(self.blur_id)
-            self.blur_id = 0
-        return False
-
-    def _focus_out(self, *_args):
-        # Wayland may take focus away and return it at once when the panel
-        # opens, so only a loss that lasts counts as clicking elsewhere.
-        def lost():
-            self.blur_id = 0
-            self.close_panel()
-            return GLib.SOURCE_REMOVE
-
-        if self.blur_id:
-            GLib.source_remove(self.blur_id)
-        self.blur_id = GLib.timeout_add(120, lost)
-        return False
 
     def toggle(self):
         if self.shape == "panel":
             self.close_panel()
         else:
-            self.open_panel("todo")
+            self.open_panel("todo", by_key=True)
 
     def _key(self, _widget, event):
         if event.keyval == Gdk.KEY_Escape and self.shape == "panel":
@@ -1251,13 +1299,6 @@ class Notch(Gtk.ApplicationWindow):
     def _pressed(self, _widget, event):
         if self.shape in ("pill", "files", "text"):
             return self._open_on_press(None, event, "phone" if self.shape == "text" else None)
-        # During the X11 grab, clicks elsewhere arrive here with outside coordinates.
-        x, y = event.x_root, event.y_root
-        left, top = self.get_position()
-        inside = left <= x < left + self.size[0] + 2 * self.shoulder and top <= y < top + self.size[1]
-        if not self.wayland and self.shape == "panel" and not inside:
-            self.close_panel()
-            return True
         return False
 
 
