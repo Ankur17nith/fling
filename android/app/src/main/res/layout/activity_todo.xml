@@ -5,39 +5,14 @@
     android:background="@color/background"
     android:orientation="vertical">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:paddingStart="8dp"
-        android:paddingTop="20dp"
-        android:paddingEnd="20dp">
-
-        <ImageButton
-            android:id="@+id/back"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/back"
-            android:src="@drawable/ic_back" />
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:fontFamily="sans-serif-medium"
-            android:letterSpacing="-0.02"
-            android:text="@string/todo"
-            android:textColor="@color/text"
-            android:textSize="24sp" />
-    </LinearLayout>
+    <include layout="@layout/page_bar" />
 
     <TextView
         android:id="@+id/status"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:accessibilityLiveRegion="polite"
-        android:paddingStart="56dp"
+        android:paddingStart="24dp"
         android:paddingEnd="20dp"
         android:paddingBottom="12dp"
         android:textColor="@color/muted" />
@@ -89,9 +64,9 @@
 
         <Button
             android:id="@+id/add"
+            style="@style/Widget.Fling.Main"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:minHeight="48dp"
             android:text="@string/add" />
     </LinearLayout>
 </LinearLayout>
