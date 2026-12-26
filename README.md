@@ -15,7 +15,7 @@ Over your own Wi-Fi. No account, no cloud.
 
 [Get started](#get-started) · [Use it](#use-it) · [Troubleshooting](#troubleshooting) · [Contributing](#contributing)
 
-<img src="docs/notch.png" width="760" alt="The closed notch while music plays, and its to-do, music, phone and code pages in the Glass, Frost, Dusk and Ink themes">
+<img src="docs/notch.png" width="760" alt="The closed notch while music plays, and its to-do, music, phone and stats pages in the Glass, Frost, Dusk and Ink themes">
 
 </div>
 
@@ -53,9 +53,9 @@ Fling now starts at every login, and the terminal shows a QR code.
 
 ### 3. Set up the phone
 
-Install `fling.apk`, tap **Pair** and scan the code. If the phone refuses to install it, see [Troubleshooting](#troubleshooting).
+Install `fling.apk`, open it, tap **No laptop yet** and scan the code. If the phone refuses to install it, see [Troubleshooting](#troubleshooting).
 
-Many phones, such as Xiaomi, stop apps in the background. To receive files at any time, allow **Autostart** for Fling and set its battery use to **No restrictions** in the phone's settings.
+Files from the laptop now arrive when you open Fling, or within about 15 minutes. To [receive at any time](#receive-at-any-time), allow one more setting.
 
 ### 4. Add the notch
 
@@ -69,15 +69,21 @@ sh notch/install.sh
 
 ## Use it
 
-<img src="docs/screens.png" width="760" alt="The app's gallery, three photos and videos chosen to send, and the dark theme">
+<img src="docs/screens.png" width="760" alt="The app's first page, three photos and videos chosen to send, and the first page in the dark theme">
 
 ### Phone to laptop
 
-- **Photos and videos:** tap the ones you want, then press **Send**. **Gallery** shows a single album, and **Google Photos** also has those that are only backed up online.
-- **Files and text:** tap **Files** or **Text**.
+Open Fling and choose what to send:
+
+- **Photos:** tap the photos and videos you want, then press **Send**. **Everything** also shows a single album, and **Google Photos** has those that are only backed up online.
+- **Files:** pick any files, from as many folders as you like, and send them together.
+- **Text:** type or paste it.
+- **To-do:** the same list as in the notch.
 - **From any other app:** use Share → **Send to laptop**.
 
 Files arrive in `Downloads/Fling`. Text pops up in the notch, ready to copy.
+
+**Hidden photos:** Fling leaves out hidden folders, and albums with a name such as "Hidden" or "Private". Android does not tell apps what you have hidden in the phone's own gallery, so choose those albums once under **Everything** → **Hide albums**.
 
 ### Laptop to phone
 
@@ -85,18 +91,24 @@ Files arrive in `Downloads/Fling`. Text pops up in the notch, ready to copy.
 - **In the file manager:** right-click a file and choose **Send to phone**. In Files, Nemo and Caja it is under **Scripts**.
 - **In a terminal:** `fling send photo.jpg` or `fling text "See you at 5"`.
 
-Photos and videos land in the phone's gallery, other files in its downloads, and text in a notification. If the phone is not connected, they wait until you open Fling there, or until the laptop program stops.
+Photos and videos land in the phone's gallery, other files in its downloads, and text in a notification. If the phone is not connected, they wait until it is, or until the laptop program stops.
+
+#### Receive at any time
+
+Fling shows no lasting notification. Android only lets such an app wait in the background if it may read notifications, so without that, files arrive when you open Fling or within about 15 minutes.
+
+To receive at any time, open the settings in the app, tap **Receive at any time** and allow it. If the setting is greyed out, see [Phone notifications](#phone-notifications). Your notifications stay on the phone unless you also turn on **Show notifications on laptop**. On Xiaomi and similar phones, also allow **Autostart** and set the battery use to **No restrictions**.
 
 ### The notch
 
-Click it to open it, and click anywhere else to close it.
+Click it to open it, and click anywhere else to close it. You can keep typing in your window, take screenshots and record the screen while it is open. To type in the notch, click its text box.
 
 | Page | What you can do |
 |---|---|
-| **To-do** | Type and press Enter to add one, click it to tick it off, click × to delete it. **Super+T** opens this page |
+| **To-do** | Type and press Enter to add one, click it to tick it off, click × to delete it. **Super+T** opens this page, ready to type |
 | **Music** | Play, pause, skip, or click the bar to jump within the song |
 | **Phone** | Send files and text, read the last text from the phone, and see its notifications |
-| **Code** | See your solved problems, streak and rating. Click a card to open your profile |
+| **Stats** | See your solved problems, streak and rating. Click a card to open your profile |
 | **Settings** | Choose a theme. On GNOME, open the usual calendar |
 
 ### Coding stats
@@ -113,7 +125,7 @@ fling stats codeforces YOUR_HANDLE
 
 ### Phone notifications
 
-1. In the app, turn on **Show notifications on laptop**.
+1. In the app's settings, turn on **Show notifications on laptop**.
 2. Tap **Open settings** and allow Fling to read notifications.
 
 On Android 13 and newer, the setting may be greyed out or called restricted, because the app does not come from a store. If so:
@@ -157,7 +169,7 @@ If they are on the same network, allow TCP and UDP port 47823 in the laptop’s 
 <details>
 <summary><b>Files from the laptop do not arrive</b></summary>
 
-Open Fling on the phone; that connects it again. If it helps only for a while, the phone stops apps in the background: allow **Autostart** and set the battery use to **No restrictions** (Xiaomi) or **Unrestricted**.
+Open Fling on the phone; it connects at once, and the first page says so. To get files without opening it, see [Receive at any time](#receive-at-any-time). If that helps only for a while, the phone stops apps in the background: allow **Autostart** and set the battery use to **No restrictions** (Xiaomi) or **Unrestricted**.
 
 </details>
 
@@ -229,7 +241,7 @@ With the notch, files show up there instead. Without it, install `notify-send`, 
 <details>
 <summary><b>The app does not show all my photos</b></summary>
 
-You may have allowed only some. Tap the line above the photos, or allow all photos and videos for Fling in the phone's settings. Photos that are only in Google Photos appear under **Google Photos**.
+You may have allowed only some. Tap the line above the photos, or allow all photos and videos for Fling in the phone's settings. An album may also be hidden: look under **Hidden albums** in the app's settings. Photos that are only in Google Photos appear under **Google Photos**.
 
 </details>
 
@@ -304,7 +316,7 @@ sequenceDiagram
     L->>L: Save it and show a notification
 ```
 
-To receive, the phone keeps a connection to the laptop open and asks what is waiting. So the phone always starts the connection, and nothing on it can be reached from the network. With several phones paired, the first one that is connected takes the files.
+To receive, the phone connects to the laptop and asks what is waiting. It does so while Fling is open, at every background sync, and all the time if Fling may read notifications. So the phone always starts the connection, and nothing on it can be reached from the network. With several phones paired, the first one that is connected takes the files.
 
 The phone and the laptop each keep the whole to-do list, so both work offline. The phone syncs when you open the list or change something, and about every 15 minutes in the background. If both changed the same to-do, the newer change wins, except that a deleted to-do stays deleted. Ticked to-dos disappear the next day.
 
@@ -329,4 +341,4 @@ If the laptop's address changes, the phone asks the local network for it and che
 
 ## Licence
 
-Made by [Ankur Gupta](https://github.com/Ankur17nith). Fling is free to use, change and share under the [MIT Licence](LICENSE).
+Made by [Ankur Gupta](https://github.com/Ankur17nith). Fling is free to use, change and share under the [MIT Licence](LICENSE). The headings in the app use [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), under the SIL Open Font Licence.
