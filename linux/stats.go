@@ -30,7 +30,8 @@ const (
 )
 
 // statsCard is what the notch shows for one site. The texts are ready to
-// display, so every notch shows the same thing.
+// display, so every notch shows the same thing. A notch may set apart texts
+// that start with a number, like "60 easy".
 type statsCard struct {
 	Site     string
 	Headline string
@@ -126,8 +127,10 @@ func fetchLeetCode(user string) (statsCard, error) {
 	card := statsCard{
 		Headline: fmt.Sprintf("%d solved", solved["All"]),
 		Lines: []string{
-			fmt.Sprintf("E %d · M %d · H %d", solved["Easy"], solved["Medium"], solved["Hard"]),
 			streakText(days, now.Unix()/secondsPerDay),
+			fmt.Sprintf("%d easy", solved["Easy"]),
+			fmt.Sprintf("%d medium", solved["Medium"]),
+			fmt.Sprintf("%d hard", solved["Hard"]),
 		},
 	}
 	if c := reply.Data.UserContestRanking; c != nil && c.Rating > 0 {

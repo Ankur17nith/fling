@@ -64,7 +64,7 @@ func TestStatsCards(t *testing.T) {
 	}
 	b.refresh(now)
 	want := []statsCard{
-		{"LeetCode", "253 solved", []string{"E 60 · M 141 · H 52", "2-day streak", "1841 contest rating"}, "https://leetcode.com/u/ankur/"},
+		{"LeetCode", "253 solved", []string{"2-day streak", "60 easy", "141 medium", "52 hard", "1841 contest rating"}, "https://leetcode.com/u/ankur/"},
 		{"Codeforces", "1423 rating", []string{"Specialist", "2 solved", "1480 best rating"}, "https://codeforces.com/profile/ankur"},
 	}
 	if got := b.all(); !reflect.DeepEqual(got, want) {
