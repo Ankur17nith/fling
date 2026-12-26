@@ -10,8 +10,8 @@ android {
         applicationId = "io.github.ankur17nith.fling"
         minSdk = 24
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.3.0"
+        versionCode = 6
+        versionName = "0.4.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
