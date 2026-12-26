@@ -10,9 +10,6 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
-    <!-- Android asks for one like this before a service may stay connected to a device. -->
-    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
@@ -30,6 +27,7 @@
 
     <!-- No backup: the pairing secret must not leave the phone. -->
     <application
+        android:name=".FlingApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/no_backup"
         android:icon="@mipmap/ic_launcher"
@@ -65,6 +63,19 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+
+        <activity android:name=".PhotosActivity" android:exported="false" android:label="@string/photos" android:parentActivityName=".MainActivity" />
+
+        <activity android:name=".FilesActivity" android:exported="false" android:label="@string/files" android:parentActivityName=".MainActivity" />
+
+        <activity
+            android:name=".WriteActivity"
+            android:exported="false"
+            android:label="@string/text"
+            android:parentActivityName=".MainActivity"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
+
+        <activity android:name=".SettingsActivity" android:exported="false" android:label="@string/settings" android:parentActivityName=".MainActivity" />
 
         <activity
             android:name=".TodoActivity"
@@ -102,14 +113,7 @@
 
         <service android:name=".SendService" android:exported="false" android:foregroundServiceType="dataSync" />
 
-        <service android:name=".ReceiveService" android:exported="false" android:foregroundServiceType="connectedDevice" />
-
-        <receiver android:name=".StartReceiver" android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
+        <service android:name=".ReceiveService" android:exported="false" android:foregroundServiceType="dataSync" />
 
         <activity
             android:name="com.journeyapps.barcodescanner.CaptureActivity"

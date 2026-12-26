@@ -1,197 +1,104 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/background"
-    android:orientation="vertical">
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:paddingStart="20dp"
-        android:paddingTop="20dp"
-        android:paddingEnd="8dp">
-
-        <TextView
-            android:id="@+id/title"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:textColor="@color/text"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
-            android:letterSpacing="-0.02"
-            android:maxLines="1"
-            android:textSize="24sp" />
-
-        <Button
-            android:id="@+id/todo"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minWidth="48dp"
-            android:paddingHorizontal="12dp"
-            android:text="@string/todo" />
-
-        <Button
-            android:id="@+id/pair"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minWidth="48dp"
-            android:paddingHorizontal="12dp"
-            android:text="@string/pair_short" />
-    </LinearLayout>
-
-    <TextView
-        android:id="@+id/hint"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="vertical"
         android:paddingHorizontal="20dp"
-        android:paddingBottom="4dp"
-        android:text="@string/hint"
-        android:textColor="@color/muted" />
-
-    <com.google.android.material.materialswitch.MaterialSwitch
-        android:id="@+id/notifications"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:minHeight="48dp"
-        android:paddingHorizontal="20dp"
-        android:text="@string/notifications"
-        android:textColor="@color/text"
-        android:textSize="15sp"
-        android:visibility="gone" />
-
-    <com.google.android.material.materialswitch.MaterialSwitch
-        android:id="@+id/receive"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:minHeight="48dp"
-        android:paddingHorizontal="20dp"
-        android:text="@string/receive"
-        android:textColor="@color/text"
-        android:textSize="15sp"
-        android:visibility="gone" />
-
-    <HorizontalScrollView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp"
-        android:scrollbars="none">
+        android:paddingBottom="20dp">
 
         <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingStart="20dp"
-            android:paddingEnd="12dp">
-
-            <Button
-                android:id="@+id/gallery"
-                style="@style/Widget.Fling.Source"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/gallery"
-                android:ellipsize="end"
-                android:maxWidth="180dp"
-                android:maxLines="1"
-                app:icon="@drawable/ic_down"
-                app:iconGravity="textEnd" />
-
-            <Button
-                android:id="@+id/photos"
-                style="@style/Widget.Fling.Source"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/google_photos" />
-
-            <Button
-                android:id="@+id/files"
-                style="@style/Widget.Fling.Source"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/files" />
-
-            <Button
-                android:id="@+id/text"
-                style="@style/Widget.Fling.Source"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/text" />
-        </LinearLayout>
-    </HorizontalScrollView>
-
-    <TextView
-        android:id="@+id/limited"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?attr/selectableItemBackground"
-        android:gravity="center_vertical"
-        android:minHeight="48dp"
-        android:paddingHorizontal="20dp"
-        android:text="@string/limited"
-        android:textColor="@color/text"
-        android:visibility="gone" />
-
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/grid"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:paddingBottom="96dp" />
-
-        <LinearLayout
-            android:id="@+id/empty"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:gravity="center_horizontal"
-            android:orientation="vertical"
-            android:padding="32dp"
-            android:visibility="gone">
+            android:layout_marginEnd="-12dp"
+            android:gravity="center_vertical"
+            android:paddingTop="12dp">
 
             <ImageView
-                android:layout_width="72dp"
-                android:layout_height="72dp"
-                android:layout_marginBottom="24dp"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_mark" />
 
-            <TextView
-                android:id="@+id/empty_text"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:textColor="@color/text"
-                android:textSize="16sp" />
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
 
-            <Button
-                android:id="@+id/allow"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:text="@string/allow" />
+            <ImageButton
+                android:id="@+id/settings"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/settings"
+                android:src="@drawable/ic_settings" />
         </LinearLayout>
 
-        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
-            android:id="@+id/send"
+        <TextView
+            style="@style/Text.Fling.Headline"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:accessibilityHeading="true"
+            android:text="@string/question" />
+
+        <TextView
+            android:id="@+id/status"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="bottom|end"
-            android:layout_margin="20dp"
-            android:text="@string/send"
-            android:textColor="@color/background"
-            android:visibility="gone"
-            app:backgroundTint="@color/text"
-            app:icon="@drawable/ic_send"
-            app:iconTint="@color/background" />
-    </FrameLayout>
-</LinearLayout>
+            android:layout_marginBottom="12dp"
+            android:background="?attr/selectableItemBackground"
+            android:drawablePadding="10dp"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:maxLines="2"
+            android:minHeight="48dp"
+            android:textColor="@color/muted"
+            android:textSize="16sp"
+            app:drawableStartCompat="@drawable/dot_small" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="12dp"
+            android:layout_weight="1"
+            android:baselineAligned="false"
+            android:clipChildren="false">
+
+            <include android:id="@+id/photos" layout="@layout/tile" />
+
+            <Space
+                android:layout_width="12dp"
+                android:layout_height="match_parent" />
+
+            <include android:id="@+id/files" layout="@layout/tile" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="12dp"
+            android:layout_weight="1"
+            android:baselineAligned="false"
+            android:clipChildren="false">
+
+            <include android:id="@+id/text" layout="@layout/tile" />
+
+            <Space
+                android:layout_width="12dp"
+                android:layout_height="match_parent" />
+
+            <include android:id="@+id/todo" layout="@layout/tile" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>
