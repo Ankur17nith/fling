@@ -26,6 +26,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowContentResolver
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
@@ -34,9 +35,12 @@ import kotlin.random.Random
 private class FakeStore(private val folder: File) : ContentProvider() {
     val rows = LinkedHashMap<Long, ContentValues>()
     var full = false
+    /** Files wait here until it is open. */
+    @Volatile var gate = CountDownLatch(0)
 
     fun file(uri: Uri) = File(folder, "${ContentUris.parseId(uri)}")
     override fun insert(uri: Uri, values: ContentValues?): Uri? {
+        gate.await(20, TimeUnit.SECONDS)
         if (full) throw IllegalStateException("no space")
         val id = rows.size + 1L
         rows[id] = ContentValues(values).apply { put("collection", uri.path) }
@@ -232,11 +236,13 @@ class LaptopToPhoneTest {
     @Test fun aFileOnItsWayArrivesAfterTheAppIsClosed() {
         Receiving.hold(app, Receiving.Reason.OPEN)
         waitUntil("connected") { Receiving.isConnected }
-        val big = Random(2).nextBytes(60_000_000)
+        val big = Random(2).nextBytes(20_000_000)
+        store.gate = CountDownLatch(1)
         val sending = start(System.getenv("FLING_BIN"), "send", file("big.bin", big), file("last.pdf", byteArrayOf(7)))
         waitUntil("it is on its way") { Receiving.file != null }
         Receiving.leaveApp(app)
         assertTrue(Receiving.isHeldFor(Receiving.Reason.FINISHING))
+        store.gate.countDown()
         waitUntil("both arrived") { store.rows.size == 2 && !Receiving.isHeldFor(Receiving.Reason.FINISHING) }
         assertArrayEquals(big, store.file(android.net.Uri.parse("content://media/x/1")).readBytes())
         assertTrue(!Receiving.isConnected)
