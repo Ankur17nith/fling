@@ -29,7 +29,7 @@ data class PhoneNote(val key: String, val app: String, val title: String, val te
  * after a lost connection, and what is read here disappears there.
  *
  * Android runs this once the user allows notification access. It sends nothing
- * while the switch in the app is off.
+ * while the switch in the app is off, but still lets [Receiving] wait.
  */
 class PhoneNotifications : NotificationListenerService() {
 
@@ -55,17 +55,22 @@ class PhoneNotifications : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        connected = null
+        Receiving.release(this, Receiving.Reason.LISTENING)
         thread.quitSafely()
         super.onDestroy()
     }
 
     override fun onListenerConnected() {
         connected = this
+        // Android keeps the app running now, so it can also wait for files.
+        Receiving.hold(this, Receiving.Reason.LISTENING)
         schedule()
     }
 
     override fun onListenerDisconnected() {
         connected = null
+        Receiving.release(this, Receiving.Reason.LISTENING)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) = schedule()
@@ -151,6 +156,11 @@ class PhoneNotifications : NotificationListenerService() {
             prefs(context).edit { putBoolean("on", on) }
             // Switching off sends an empty list, which clears the notch.
             connected?.run { handler.post(sendTask) }
+        }
+
+        /** Asks Android to run this again, in case the phone stopped it. */
+        fun wake(context: Context) {
+            if (connected == null && hasAccess(context)) requestRebind(component(context))
         }
 
         /** Sends the list again, for a laptop that was away or has restarted. */

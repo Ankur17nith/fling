@@ -6,17 +6,17 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import android.os.SystemClock
 import java.io.IOException
 import kotlin.concurrent.thread
 
-/** Syncs now and then, so both sides match before you look at them. */
+/** Syncs now and then, so both sides match before you look at them, and takes what the laptop has. */
 class TodoSyncJob : JobService() {
 
     override fun onStartJob(params: JobParameters): Boolean {
         val laptop = Laptop.load(this) ?: return false
+        PhoneNotifications.wake(this)
         PhoneNotifications.resend()
-        // In case the phone stopped it.
-        ReceiveService.update(this)
         thread {
             try {
                 // On mobile data alone the laptop cannot be near, so do not try.
@@ -24,15 +24,30 @@ class TodoSyncJob : JobService() {
             } catch (_: IOException) {
                 // The next run tries again.
             }
+            if (LaptopClient.onLocalNetwork() && !Receiving.isHeldFor(Receiving.Reason.LISTENING)) receive()
             jobFinished(params, false)
         }
         return true
     }
 
-    override fun onStopJob(params: JobParameters) = false
+    private fun receive() {
+        Receiving.hold(this, Receiving.Reason.SYNCING)
+        val began = SystemClock.elapsedRealtime()
+        // Android gives a job ten minutes.
+        fun waited(ms: Long) = SystemClock.elapsedRealtime() - began > ms
+        while (!waited(LOOK_MS) || (Receiving.file != null && !waited(LONGEST_MS))) Thread.sleep(500)
+        Receiving.release(this, Receiving.Reason.SYNCING)
+    }
+
+    override fun onStopJob(params: JobParameters): Boolean {
+        Receiving.release(this, Receiving.Reason.SYNCING)
+        return false
+    }
 
     companion object {
         private const val ID = 1
+        private const val LOOK_MS = 15_000L
+        private const val LONGEST_MS = 9L * 60 * 1000
         private const val EVERY_MS = 15L * 60 * 1000 // the shortest Android allows
 
         fun schedule(context: Context) {
