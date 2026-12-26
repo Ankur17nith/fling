@@ -97,6 +97,8 @@ class LaptopToPhoneTest {
     }
 
     @Before fun start() {
+        // Other tests leave pages open.
+        Receiving.Reason.entries.forEach { Receiving.release(app, it) }
         assumeTrue("FLING_BIN is not set", System.getenv("FLING_BIN") != null)
         val bus = try {
             ProcessBuilder("dbus-daemon", "--session", "--nofork", "--print-address").start()
@@ -197,5 +199,47 @@ class LaptopToPhoneTest {
         Laptop.save(app, laptop.copy(token = "0".repeat(64)))
         link.start()
         rejected.next()
+    }
+
+    private fun waitUntil(what: String, condition: () -> Boolean) {
+        repeat(150) {
+            if (condition()) return
+            Thread.sleep(100)
+        }
+        throw AssertionError("did not happen: $what")
+    }
+
+    @Test fun receivesOnlyWhileThereIsAReason() {
+        assertTrue(fling("send", file("a.pdf", byteArrayOf(1))).contains("not connected"))
+        assertEquals(0, store.rows.size)
+        Receiving.hold(app, Receiving.Reason.OPEN)
+        waitUntil("the first file arrives") { store.rows.size == 1 && Receiving.file == null }
+        assertTrue(Receiving.isConnected)
+        // Another reason does not disturb the connection.
+        Receiving.hold(app, Receiving.Reason.SYNCING)
+        Receiving.release(app, Receiving.Reason.OPEN)
+        fling("send", file("b.pdf", byteArrayOf(1)))
+        waitUntil("the second file arrives") { store.rows.size == 2 && Receiving.file == null }
+        assertTrue(Receiving.isConnected)
+        Receiving.release(app, Receiving.Reason.SYNCING)
+        assertTrue(!Receiving.isConnected)
+        Thread.sleep(500)
+        fling("send", file("c.pdf", byteArrayOf(1)))
+        Thread.sleep(1500)
+        assertEquals(2, store.rows.size)
+    }
+
+    @Test fun aFileOnItsWayArrivesAfterTheAppIsClosed() {
+        Receiving.hold(app, Receiving.Reason.OPEN)
+        waitUntil("connected") { Receiving.isConnected }
+        val big = Random(2).nextBytes(60_000_000)
+        val sending = start(System.getenv("FLING_BIN"), "send", file("big.bin", big), file("last.pdf", byteArrayOf(7)))
+        waitUntil("it is on its way") { Receiving.file != null }
+        Receiving.leaveApp(app)
+        assertTrue(Receiving.isHeldFor(Receiving.Reason.FINISHING))
+        waitUntil("both arrived") { store.rows.size == 2 && !Receiving.isHeldFor(Receiving.Reason.FINISHING) }
+        assertArrayEquals(big, store.file(android.net.Uri.parse("content://media/x/1")).readBytes())
+        assertTrue(!Receiving.isConnected)
+        sending.waitFor(5, TimeUnit.SECONDS)
     }
 }

@@ -22,7 +22,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
@@ -30,16 +32,18 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowContentResolver
+import java.io.File
 
 /** Two photos and a video, in two albums. */
-private class FakeGallery : ContentProvider() {
+private class FakeGallery(private val extra: List<Array<Any>> = emptyList()) : ContentProvider() {
     override fun query(uri: Uri, columns: Array<String>?, w: String?, a: Array<String>?, s: String?) =
         MatrixCursor(columns).apply {
             if ("video" in uri.pathSegments) {
-                addRow(arrayOf<Any>(3, 300, "cam", "Camera"))
+                addRow(arrayOf<Any>(3, 300, "cam", "Camera", "/sdcard/DCIM/Camera/3.mp4"))
             } else {
-                addRow(arrayOf<Any>(1, 100, "cam", "Camera"))
-                addRow(arrayOf<Any>(2, 200, "shots", "Screenshots"))
+                addRow(arrayOf<Any>(1, 100, "cam", "Camera", "/sdcard/DCIM/Camera/1.jpg"))
+                addRow(arrayOf<Any>(2, 200, "shots", "Screenshots", "/sdcard/Pictures/Screenshots/2.png"))
+                extra.forEach { addRow(it) }
             }
         }
 
@@ -54,6 +58,7 @@ private class FakeGallery : ContentProvider() {
 @Config(sdk = [34])
 class PickingTest {
 
+    @get:Rule val folder = TemporaryFolder()
     private val app = RuntimeEnvironment.getApplication()
     private val photo = Uri.parse("content://media/external/images/media/1")
     private val screenshot = Uri.parse("content://media/external/images/media/2")
@@ -65,8 +70,8 @@ class PickingTest {
         Laptop.save(app, Laptop("fedora", listOf("192.168.1.5"), 47823, "ab12", "a".repeat(64), "b".repeat(64)))
     }
 
-    private fun open(): MainActivity {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().visible().get()
+    private fun open(): PhotosActivity {
+        val activity = Robolectric.buildActivity(PhotosActivity::class.java).setup().visible().get()
         // The gallery is read on another thread.
         val grid = activity.findViewById<RecyclerView>(R.id.grid)
         repeat(100) {
@@ -79,7 +84,7 @@ class PickingTest {
 
     private fun settle() = shadowOf(Looper.getMainLooper()).idle()
 
-    private fun MainActivity.tiles() = findViewById<RecyclerView>(R.id.grid).let { grid ->
+    private fun PhotosActivity.tiles() = findViewById<RecyclerView>(R.id.grid).let { grid ->
         List(grid.childCount) { grid.getChildAt(it) as MediaTile }
     }
 
@@ -137,7 +142,7 @@ class PickingTest {
 
     @Test fun googlePhotosGivesPhotosAndVideos() {
         val hidden = open()
-        assertFalse(hidden.findViewById<View>(R.id.photos).isVisible)
+        assertFalse(hidden.findViewById<View>(R.id.google_photos).isVisible)
 
         val photos = PackageInfo().apply {
             packageName = "com.google.android.apps.photos"
@@ -145,7 +150,7 @@ class PickingTest {
         }
         shadowOf(app.packageManager).installPackage(photos)
         val activity = open()
-        val button = activity.findViewById<View>(R.id.photos)
+        val button = activity.findViewById<View>(R.id.google_photos)
         assertTrue(button.isVisible)
         button.performClick()
         val asked = shadowOf(activity).nextStartedActivityForResult
@@ -170,5 +175,25 @@ class PickingTest {
         val none = open()
         assertFalse(none.findViewById<View>(R.id.limited).isVisible)
         assertEquals(app.getString(R.string.need_photos), none.findViewById<TextView>(R.id.empty_text).text)
+    }
+
+    @Test fun hiddenPhotosNeverShow() {
+        val marked = folder.newFolder("marked").apply { File(this, ".nomedia").createNewFile() }
+        val rows = listOf(
+            arrayOf<Any>(4, 400, "a", ".trash", "/sdcard/DCIM/.trash/4.jpg"),
+            arrayOf<Any>(5, 500, "b", "inside", "/sdcard/.vault/inside/5.jpg"),
+            arrayOf<Any>(6, 600, "c", "marked", "$marked/6.jpg"),
+            arrayOf<Any>(7, 700, "d", "Hide folder", "/sdcard/Pictures/Hide folder/7.jpg"),
+        )
+        ShadowContentResolver.registerProviderInternal("media", FakeGallery(rows))
+        assertEquals(3, open().tiles().size)
+
+        // The names only give a first guess, which people can change.
+        val albums = albumsOf(loadMedia(app))
+        assertEquals(listOf("Hide folder", "Camera", "Screenshots"), albums.map { it.name })
+        assertEquals(listOf(true, false, false), albums.map(HiddenAlbums.load(app)))
+        HiddenAlbums.set(app, albums[0], false)
+        HiddenAlbums.set(app, albums[1], true)
+        assertEquals(2, open().tiles().size)
     }
 }

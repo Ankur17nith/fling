@@ -1,25 +1,32 @@
 package io.github.ankur17nith.fling
 
+import android.app.NotificationManager
 import android.content.ClipboardManager
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Looper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class FromLaptopTest {
     private val app = RuntimeEnvironment.getApplication()
     private val laptop = Laptop("fedora", listOf("127.0.0.1"), 47823, "ab12", "a".repeat(64), "b".repeat(64))
+
+    // Other tests leave pages open.
+    @Before fun disconnect() = Receiving.Reason.entries.forEach { Receiving.release(app, it) }
 
     @Test fun cleansFileNames() {
         assertEquals("छुट्टी & beach #1.jpg", Received.safeName("छुट्टी & beach #1.jpg"))
@@ -37,26 +44,40 @@ class FromLaptopTest {
         assertNull(Texts.link("https://"))
     }
 
-    @Test fun startsOnlyWhenPairedAndSwitchedOn() {
-        fun started() = generateSequence { shadowOf(app).nextStartedService }
-            .any { it.component?.className == ReceiveService::class.java.name }
-        ReceiveService.update(app)
-        assertFalse(started())
+    @Test fun waitsWithoutALastingNotification() {
         Laptop.save(app, laptop)
-        ReceiveService.setOn(app, false)
-        assertFalse(started())
-        ReceiveService.setOn(app, true)
-        assertTrue(started())
-        StartReceiver().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
-        assertTrue(started())
+        val page = Robolectric.buildActivity(MainActivity::class.java).setup()
+        assertTrue(Receiving.isHeldFor(Receiving.Reason.OPEN))
+        assertNull(shadowOf(app).nextStartedService)
+        assertTrue(app.getSystemService(NotificationManager::class.java).activeNotifications.isEmpty())
+        page.pause().stop()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        assertFalse(Receiving.isHeldFor(Receiving.Reason.OPEN))
     }
 
-    // Android 14 and newer stop the app without these.
-    @Test fun mayStayConnectedInTheBackground() {
-        val asked = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions!!
-        assertTrue("android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" in asked)
-        assertTrue("android.permission.CHANGE_NETWORK_STATE" in asked)
-        assertTrue("android.permission.RECEIVE_BOOT_COMPLETED" in asked)
+    @Test fun turningThePhoneKeepsTheConnection() {
+        Laptop.save(app, laptop)
+        val page = Robolectric.buildActivity(MainActivity::class.java).setup()
+        page.recreate()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        assertTrue(Receiving.isHeldFor(Receiving.Reason.OPEN))
+        page.pause().stop()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+    }
+
+    // The app would crash if this ended before it showed its notification.
+    @Test fun serviceShowsItsNotificationEvenWhenAllHasArrived() {
+        val service = Robolectric.buildService(ReceiveService::class.java).create().startCommand(0, 1).get()
+        assertNotNull(shadowOf(service).lastForegroundNotification)
+        assertTrue(shadowOf(service).isStoppedBySelf)
+    }
+
+    @Test fun waitsAtAnyTimeWithNotificationAccess() {
+        val listener = Robolectric.buildService(PhoneNotifications::class.java).create().get()
+        listener.onListenerConnected()
+        assertTrue(Receiving.isHeldFor(Receiving.Reason.LISTENING))
+        listener.onListenerDisconnected()
+        assertFalse(Receiving.isHeldFor(Receiving.Reason.LISTENING))
     }
 
     @Test fun copyButtonCopiesItsOwnText() {

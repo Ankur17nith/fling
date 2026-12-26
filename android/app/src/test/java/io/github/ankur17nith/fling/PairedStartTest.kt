@@ -22,7 +22,7 @@ class PairedStartTest {
     @Test fun startsWhenPaired() {
         Laptop.save(app, Laptop("fedora", listOf("192.168.1.5"), 47823, "ab12", "a".repeat(64), "b".repeat(64)))
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        assertEquals("fedora", activity.findViewById<android.widget.TextView>(R.id.title).text.toString())
+        assertEquals("Looking for fedora", activity.findViewById<android.widget.TextView>(R.id.status).text.toString())
 
         val job = app.getSystemService(JobScheduler::class.java).allPendingJobs.single()
         // Android 14 and newer throw without this permission. The simulated
