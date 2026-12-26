@@ -14,8 +14,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.provider.OpenableColumns
-import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -98,7 +96,7 @@ class SendService : Service() {
     }
 
     private fun sendFile(client: LaptopClient, host: String, laptop: Laptop, uri: Uri, number: Int, total: Int) {
-        val (name, size) = describe(uri)
+        val (name, size) = describe(this, uri)
         val input = try {
             contentResolver.openInputStream(uri) ?: throw IOException("no data")
         } catch (e: Exception) {
@@ -115,25 +113,6 @@ class SendService : Service() {
                 }
             }
         }
-    }
-
-    private fun describe(uri: Uri): Pair<String, Long> {
-        var name: String? = null
-        var size = 0L
-        try {
-            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use {
-                if (it.moveToFirst()) {
-                    name = it.getString(0)
-                    size = it.getLong(1)
-                }
-            }
-        } catch (_: Exception) {
-            // Some apps share files without describing them.
-        }
-        val base = name?.takeIf(String::isNotBlank) ?: uri.lastPathSegment?.substringAfterLast('/') ?: "file"
-        if ('.' in base) return base to size
-        val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(contentResolver.getType(uri))
-        return (if (ext != null) "$base.$ext" else base) to size
     }
 
     private fun report(laptop: Laptop, sent: Int, total: Int, problem: String?, startId: Int, onlyText: Boolean) {
