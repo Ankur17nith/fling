@@ -10,22 +10,29 @@ import coil.ImageLoader
 import coil.decode.VideoFrameDecoder
 import coil.dispose
 import coil.load
+import java.io.File
 import java.text.DateFormat
 import java.util.Date
 
 data class Media(val uri: Uri, val isVideo: Boolean, val addedAt: Long, val albumId: String?, val album: String?)
 
+/** All photos and videos, except those in folders that are hidden from every app. */
 fun loadMedia(context: Context): List<Media> {
+    val secret = HashMap<File, Boolean>()
     fun query(collection: Uri, isVideo: Boolean): List<Media> {
         // Videos use the same column names for albums as photos.
         val columns = arrayOf(
             MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DATE_ADDED,
             MediaStore.Images.Media.BUCKET_ID, MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
+            // Only read, to find hidden folders.
+            @Suppress("DEPRECATION") MediaStore.MediaColumns.DATA,
         )
         val out = ArrayList<Media>()
         try {
             context.contentResolver.query(collection, columns, null, null, null)?.use { c ->
                 while (c.moveToNext()) {
+                    val folder = c.getString(4)?.let { File(it).parentFile }
+                    if (folder != null && secret.getOrPut(folder) { HiddenAlbums.isSecret(folder) }) continue
                     val uri = ContentUris.withAppendedId(collection, c.getLong(0))
                     out += Media(uri, isVideo, c.getLong(1), c.getString(2), c.getString(3))
                 }
@@ -52,9 +59,11 @@ sealed interface Shelf {
     }
 }
 
+val Media.shelf get() = albumId?.let { id -> album?.let { Shelf.Album(id, it) } }
+
 /** The albums on the phone, the one with the newest photo or video first. */
 fun albumsOf(media: List<Media>) = media
-    .mapNotNull { m -> m.albumId?.let { Shelf.Album(it, m.album ?: return@mapNotNull null) } }
+    .mapNotNull { it.shelf }
     .distinctBy { it.id }
 
 class GalleryAdapter(
